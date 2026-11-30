@@ -17,6 +17,8 @@ pub enum Atom {
     },
     Cite(String),
     Break,
+    /// Centered plate label. The paragraph is the heading alone.
+    Head(String),
 }
 
 /// How many wrapped rows a word occupies in the record lyric column.
@@ -74,6 +76,25 @@ pub fn roll_shift(rows: &[usize], active: usize, window: usize) -> usize {
     row.saturating_sub(window - 1)
 }
 
+/// The spoken sentence that stays in the previous lyric slot.
+///
+/// A plate label is not a lyric. It clears the window: the sentence
+/// before it does not sit under the label, and it does not come back
+/// as the previous line of the paragraph under the label (III.1,
+/// "Thus, point F…" leaves when Corollary shows).
+pub fn lyric_prev(lines: &[Line], cur: usize) -> Option<usize> {
+    if lines.get(cur).is_some_and(|l| l.head) {
+        return None;
+    }
+    let prev = (0..cur)
+        .rev()
+        .find(|&i| lines.get(i).is_some_and(|l| !l.head))?;
+    if (prev + 1..cur).any(|i| lines.get(i).is_some_and(|l| l.head)) {
+        return None;
+    }
+    Some(prev)
+}
+
 /// Demo mode parks citations in the margin, so a comma before `{[…]}`
 /// still needs a space before the next body word on the lyric line.
 pub fn demo_spaced(tokens: &[super::script::Token], i: usize) -> bool {
@@ -108,6 +129,15 @@ pub fn read_layout_lines(lines: &[Line]) -> Vec<Vec<Atom>> {
     groups
         .into_iter()
         .map(|(_, ls)| {
+            if ls.len() == 1 && ls[0].head {
+                let label: String = ls[0]
+                    .tokens
+                    .iter()
+                    .map(|t| display_letters(&t.text))
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                return vec![Atom::Head(label)];
+            }
             let mut atoms = Vec::new();
             for (i, line) in ls.iter().enumerate() {
                 if i > 0 {
@@ -169,6 +199,7 @@ mod tests {
                     s.push(' ');
                 }
                 Atom::Break => s.push('\n'),
+                Atom::Head(label) => s.push_str(label),
             }
         }
         s
@@ -1165,5 +1196,53 @@ mod tests {
         ));
         assert!(close.contains("in the angle FKM, which is equal to the given (angle) E."));
         assert!(close.contains("the very thing it was required to do."));
+    }
+
+    #[test]
+    fn iii1_corollary_is_its_own_heading() {
+        // Fitzpatrick centers "Corollary" above the porism. It is a plate
+        // label, not a sentence of "So, from this…".
+        let iii1 = layout_of(3, 1);
+        assert_eq!(iii1.len(), 6, "III.1 has six Fitzpatrick paragraphs");
+        assert_eq!(iii1[4], vec![Atom::Head("Corollary".to_string())]);
+        let porism = para_text(&iii1[5]);
+        assert!(porism.starts_with("So, from this, (it is) manifest"));
+        assert!(porism.contains("the very thing it was required to do."));
+        assert!(
+            !porism.contains("Corollary"),
+            "the heading is not a word of the porism: {porism}"
+        );
+        // Fitzpatrick cites I.9 for both bisections. I.9 cuts an angle in
+        // half; AB and CE are straight-lines, so the cite is I.10.
+        let construction = para_text(&iii1[1]);
+        assert!(construction.contains("[Prop. 1.10]"));
+        assert!(
+            !construction.contains("[Prop. 1.9]"),
+            "I.9 bisects an angle, not the chord: {construction}"
+        );
+        // The record window skips a zero-length line. The label has to
+        // hold the plate long enough to read, or the video never shows it.
+        let p = get(3, 1).unwrap();
+        let script = compile(p.phrases, &(p.figure)(), Timing::default());
+        let head = script.lines.iter().find(|l| l.head).expect("heading");
+        assert!(
+            head.tokens.iter().any(|t| t.text == "Corollary" && t.dur_ms >= 1500),
+            "the corollary must hold the plate: {head:?}"
+        );
+        // The label clears the conclusion. "Thus, point F…" must not sit
+        // under Corollary, and it must not come back above the porism.
+        let head_i = script.lines.iter().position(|l| l.head).unwrap();
+        let porism = head_i + 1;
+        assert!(
+            script.lines[porism].tokens.iter().any(|t| t.text == "So,"),
+            "the porism follows the label"
+        );
+        assert_eq!(lyric_prev(&script.lines, head_i), None);
+        assert_eq!(lyric_prev(&script.lines, porism), None);
+        assert_eq!(
+            lyric_prev(&script.lines, porism + 1),
+            Some(porism),
+            "only the porism's own previous sentence returns"
+        );
     }
 }

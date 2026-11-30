@@ -105,6 +105,14 @@
   display: block;
 }
 
+/* The heading is not a lyric line. Record shows it as .plate-label,
+   above the two-line window, for as long as the cursor holds it. */
+.karaoke .line.head,
+.karaoke .line.head.now,
+.karaoke .line.head.prev {
+  display: none;
+}
+
 .karaoke .line.prev {
   color: #888;
   margin-bottom: 0.35rem;
@@ -130,4 +138,50 @@
 .karaoke .cite {
   color: #333;
   background: none;
+}
+
+/* Fitzpatrick centers the corollary above the porism. In the flow,
+   under the enunciation and over the two-line lyric — not absolute,
+   which landed it on the enunciation and the word never read. */
+.lyric-stack {
+  position: relative;
+}
+
+.plate-label {
+  display: none;
+}
+
+.stage.record .lyric-stack {
+  flex: 0 0 auto;
+  width: min(920px, 100%);
+  margin-left: auto;
+  margin-right: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.stage.record .lyric-stack .karaoke {
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.stage.record .plate-label {
+  display: block;
+  position: static;
+  flex: 0 0 auto;
+  min-height: 1.2em;
+  margin: 0.2rem 0 0.15rem;
+  padding: 0;
+  text-align: center;
+  font-variant: small-caps;
+  letter-spacing: 0.14em;
+  font-size: 1.2rem;
+  line-height: 1.2;
+  color: #111;
+  visibility: hidden;
+}
+
+.stage.record .plate-label.on {
+  visibility: visible;
 }

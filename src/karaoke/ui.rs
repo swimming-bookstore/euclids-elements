@@ -1,4 +1,4 @@
-use super::layout::{read_layout, roll_shift, Atom};
+use super::layout::{lyric_prev, read_layout, roll_shift, Atom};
 use super::player::Player;
 use super::script::{display_letters, Script};
 use leptos::html::Div;
@@ -166,8 +166,9 @@ pub fn KaraokeRead(script: Script) -> impl IntoView {
     view! {
         <div class="proof">
             {read_layout(&script).into_iter().map(|atoms| {
+                let head = matches!(atoms.first(), Some(Atom::Head(_)));
                 view! {
-                    <p class="para">
+                    <p class="para" class:head=head>
                         {atoms.into_iter().map(|atom| match atom {
                             Atom::Word { text, italic, spaced } => view! {
                                 <span class="word" class:em=italic>{text}{space(spaced)}</span>
@@ -178,6 +179,9 @@ pub fn KaraokeRead(script: Script) -> impl IntoView {
                                 </span>
                             }.into_any(),
                             Atom::Break => view! { <br class="after-cite"/> }.into_any(),
+                            Atom::Head(text) => view! {
+                                {text}
+                            }.into_any(),
                         }).collect_view()}
                     </p>
                 }
@@ -196,6 +200,8 @@ pub fn KaraokeLyrics(script: Script, player: Player) -> impl IntoView {
     let now_shift = RwSignal::new(0i32);
     let prev_shift = RwSignal::new(0i32);
     let script_roll = script.clone();
+    let label_script = script.clone();
+    let has_head = script.lines.iter().any(|l| l.head);
     Effect::new(move |_| {
         let playing = player.playing.get();
         let cursor = player.cursor.get();
@@ -209,7 +215,33 @@ pub fn KaraokeLyrics(script: Script, player: Player) -> impl IntoView {
     });
 
     view! {
-        <div class="karaoke" aria-live="polite">
+        <div class="lyric-stack">
+            {has_head.then(|| {
+                let label_script = label_script.clone();
+                view! {
+                    {move || {
+                        // The line is reserved for the whole plate, so the figure
+                        // does not jump when the word comes up. Hidden until the
+                        // cursor reaches the label, then it stays over the porism.
+                        let playing = player.playing.get();
+                        let cursor = player.cursor.get();
+                        let idle = !playing && cursor == player.start_at;
+                        let cur = label_script.get(cursor).map(|(i, _, _)| i).unwrap_or(0);
+                        let text = if idle {
+                            String::new()
+                        } else {
+                            active_head(&label_script, cur)
+                                .map(|i| head_label(&label_script, i))
+                                .unwrap_or_default()
+                        };
+                        let on = !text.is_empty();
+                        view! {
+                            <p class="plate-label" class:on=on>{text}</p>
+                        }
+                    }}
+                }
+            })}
+            <div class="karaoke" aria-live="polite">
             {script.lines.iter().enumerate().map(|(li, line)| {
                 let prev_script = script.clone();
                 let now_script = script.clone();
@@ -219,16 +251,21 @@ pub fn KaraokeLyrics(script: Script, player: Player) -> impl IntoView {
                 let chunks = lyric_chunks(&line.tokens);
                 let n_chunks = chunks.len();
                 let cited = super::layout::line_cited(&line.tokens);
+                let head = line.head;
                 view! {
                     <p
                         class="line"
+                        class:head=head
                         class:cited=cited
                         class:prev=move || {
                             if !player.playing.get() && player.cursor.get() == player.start_at {
                                 return false;
                             }
                             let cur = prev_script.get(player.cursor.get()).map(|(i, _, _)| i).unwrap_or(0);
-                            li + 1 == cur
+                            // A plate label clears the window. The sentence
+                            // before Corollary does not stay under the label,
+                            // and it does not return above the porism.
+                            lyric_prev(&prev_script.lines, cur) == Some(li)
                         }
                         class:now=move || {
                             if !player.playing.get() && player.cursor.get() == player.start_at {
@@ -320,8 +357,40 @@ pub fn KaraokeLyrics(script: Script, player: Player) -> impl IntoView {
                     </p>
                 }
             }).collect_view()}
+            </div>
         </div>
     }
+}
+
+/// The plate label above the lyric, while the cursor is on it or on the
+/// paragraph Fitzpatrick sets under it. A later paragraph drops it.
+fn active_head(script: &Script, cursor_line: usize) -> Option<usize> {
+    let lines = &script.lines;
+    if lines.is_empty() {
+        return None;
+    }
+    let cursor_line = cursor_line.min(lines.len() - 1);
+    let head = (0..=cursor_line).rev().find(|&i| lines[i].head)?;
+    let cur_para = lines[cursor_line].para;
+    let head_para = lines[head].para;
+    if cur_para > head_para.saturating_add(1) {
+        return None;
+    }
+    Some(head)
+}
+
+fn head_label(script: &Script, line: usize) -> String {
+    script
+        .lines
+        .get(line)
+        .map(|line| {
+            line.tokens
+                .iter()
+                .map(|t| display_letters(&t.text))
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .unwrap_or_default()
 }
 
 /// Shift the current sentence up so its active wrap sits on the second
@@ -346,8 +415,8 @@ fn apply_roll(
         return;
     };
     let now = shift_px(script, cur, Some(ti), 2);
-    let prev = if cur > 0 {
-        shift_px(script, cur - 1, None, 1)
+    let prev = if let Some(i) = lyric_prev(&script.lines, cur) {
+        shift_px(script, i, None, 1)
     } else {
         0
     };
