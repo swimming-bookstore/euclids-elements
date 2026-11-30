@@ -4614,6 +4614,34 @@ mod tests {
         assert!(a.x < b.x && a.y > b.y, "A sits inside the quadrilateral, left of B");
     }
 
+    #[test]
+    fn iii1_center_is_the_plate() {
+        // PDF p. 71. AB is the chord. D cuts it in half. CE is the diameter,
+        // plumb through D, so the angle at D is a right-angle. F cuts CE in
+        // half and is the center. G is inside, off the diameter.
+        let d = crate::figure::book3_prop1();
+        let a = d.at("A");
+        let b = d.at("B");
+        let c = d.at("C");
+        let e = d.at("E");
+        let f = d.at("F");
+        let g = d.at("G");
+        let mid = d.at("D");
+        let ab = a.dist(b);
+        assert!((ab - 100.0).abs() < 0.01, "AB is the scale");
+        assert!((mid.x - 50.0).abs() < 0.01 && (mid.y - a.y).abs() < 0.01, "D cuts AB in half");
+        assert!((c.x - mid.x).abs() < 0.01 && (e.x - mid.x).abs() < 0.01, "CE is plumb");
+        assert!((f.x - mid.x).abs() < 0.01 && f.y > mid.y, "F is on the diameter, above D");
+        assert!((f.dist(c) - f.dist(e)).abs() < 0.01, "F cuts CE in half");
+        assert!((f.dist(c) - 64.08085344132085).abs() < 0.001, "FC is the plate radius");
+        assert!(((f.y - mid.y) / ab - 0.4).abs() < 0.001, "F is 0.4 of AB above the chord");
+        let dc = c.sub(mid);
+        let db = b.sub(mid);
+        assert!(dc.dot(db).abs() < 0.05, "the angle at D is a right-angle");
+        assert!(g.x > mid.x && g.y > mid.y && g.dist(f) > 1.0, "G is off the diameter");
+        assert!(g.dist(f) < f.dist(a), "G is inside the circle");
+    }
+
     fn letter_offset(html: &str, id: &str) -> (f64, f64) {
         let needle = format!("class=\"letter\" data-id=\"{id}\"");
         let start = html.find(&needle).expect(id);

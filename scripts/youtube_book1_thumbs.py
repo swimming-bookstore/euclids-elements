@@ -180,6 +180,15 @@ the named straight-lines. The wash is as light as the Book I gold wash, so
 the figure stays readable. The blue is blue, not a teal between blue and
 green, and not the Book I copper. The plate underneath is unchanged: same
 points, same words, same highlights.
+
+Book III is a third volume. Circles, not rectangles. The paper is a pale
+pink, not the Book I cream and not the Book II blue. The wash is the same
+pink, light enough that a circumference still reads through it. The named
+lines and the type take a rose, and an angle mark takes an amber. The pink
+is pink, and as light as the cream and the blue paper. A darker paper reads
+as a muted card, and a saturated wash hides the chord. Neither is the
+Book I brick, the Book I rose, the Book II blue, nor the green the first
+cards used. The plate underneath is unchanged.
 """
 
 from __future__ import annotations
@@ -236,6 +245,28 @@ WASH2 = (176, 200, 232)
 # way I.47's squares take warm then gold. Where they overlap, the two
 # fills mix. Gold on this paper would be the Book I plate again.
 GOLD2 = (72, 128, 188)
+# Book III volume. Pink paper, header lines with no band — not the cream
+# plate, and not the Book II blue. Book I pairs a brick line with a rose
+# mark, and washes the area in a pale gold. Book III keeps that pairing in
+# pink: a rose line on the named straight-line, an amber mark for an angle,
+# and a pale pink wash on the circle. The wash is light enough that the
+# strokes inside the circle stay readable. A saturated fill would hide them.
+# Neither is the Book I gold, the Book I brick, the Book II blue, nor the
+# green the first cards used. The paper is as light as the cream and the
+# blue paper. A darker stop reads as a muted card, and a saturated wash
+# hides the chord. Pink, not grey, and not the red of the first rose cards.
+PAPER3_0 = (255, 246, 249)
+PAPER3_1 = (252, 236, 242)
+# Rose, the line and the type. Dark enough to read on the lighter paper,
+# and quieter than the bright rose, short of the Book I brick.
+WINE = (104, 56, 74)
+# Amber, the angle mark. Warm, so it sits with the pink paper, and not the
+# Book I yellow pie. Lifted so the square reads on the lighter wash. A
+# right-angle takes this color in a square, not a pie.
+AMBER = (196, 128, 84)
+# Pink wash. As light as the Book I gold wash, so the diameter still reads,
+# and brighter than the muted rose, which went grey.
+ROSE3 = (246, 196, 210)
 LETTER_R = 0.82  # plate::LETTER_R, em of the letter type
 
 # Subject regions, vertex order around the boundary. Two regions: warm, then gold,
@@ -542,7 +573,9 @@ ANGLE_HAIR: dict[tuple[int, str, str, str], float] = {
 # of the shorter arm; that square is the card size. I.12 uses the same
 # pixel side, so the larger plate does not shrink it. I.48 concludes a
 # right-angle the same way. I.48's side squares are a light wash, not this.
-SQUARE_MARK = {11, 12, 48}
+# Keyed by book: III.1 is also proposition 1, and a pie there would mark
+# the right-angle at D as any angle.
+SQUARE_MARK = {(1, 11), (1, 12), (1, 48), (3, 1)}
 
 # Outer edges of the light squares, so the wash fits on the card. Not
 # stroked: a colored edge would be a square the plate does not draw.
@@ -1219,30 +1252,53 @@ def paint_header(cr, book: int, n: int) -> None:
     font(cr, 48, bold=True)
     title_w = cr.text_extents(title).x_advance
     sub_w = cr.text_extents(subtitle).x_advance
-    cr.set_source_rgb(*rgb(BLUE if book == 2 else NAVY))
+    cr.set_source_rgb(*rgb(type_of(book)))
     cr.move_to((W - title_w) / 2, 132)
     cr.show_text(title)
     cr.move_to((W - sub_w) / 2, 188)
     cr.show_text(subtitle)
 
 
+def type_of(book: int) -> tuple[int, int, int]:
+    # Book II type is blue on the blue paper. Book III type is wine on the rose
+    # paper. Book I stays navy on cream.
+    if book == 2:
+        return BLUE
+    if book == 3:
+        return WINE
+    return NAVY
+
+
 def ink_of(book: int) -> tuple[int, int, int]:
     # Book II strokes sit on blue paper, so the ink is blue, not the Book I black.
-    return BLUE if book == 2 else INK
+    # Book III strokes sit on rose paper, so the ink is wine, not that black.
+    if book == 2:
+        return BLUE
+    if book == 3:
+        return WINE
+    return INK
 
 
 def paint_ground(cr, book: int) -> None:
-    """Book I is the cream plate. Book II is blue paper, with no header band."""
-    if book != 2:
-        pat = cairo.LinearGradient(0, 0, W, H)
-        pat.add_color_stop_rgb(0, *rgb(CREAM))
-        pat.add_color_stop_rgb(1, 0.965, 0.925, 0.875)
+    """Book I is the cream plate. Book II is blue paper, with no header band.
+    Book III is rose paper, with no header band."""
+    if book == 2:
+        pat = cairo.LinearGradient(0, 0, 0, H)
+        pat.add_color_stop_rgb(0, *rgb(PAPER2_0))
+        pat.add_color_stop_rgb(1, *rgb(PAPER2_1))
         cr.set_source(pat)
         cr.paint()
         return
-    pat = cairo.LinearGradient(0, 0, 0, H)
-    pat.add_color_stop_rgb(0, *rgb(PAPER2_0))
-    pat.add_color_stop_rgb(1, *rgb(PAPER2_1))
+    if book == 3:
+        pat = cairo.LinearGradient(0, 0, 0, H)
+        pat.add_color_stop_rgb(0, *rgb(PAPER3_0))
+        pat.add_color_stop_rgb(1, *rgb(PAPER3_1))
+        cr.set_source(pat)
+        cr.paint()
+        return
+    pat = cairo.LinearGradient(0, 0, W, H)
+    pat.add_color_stop_rgb(0, *rgb(CREAM))
+    pat.add_color_stop_rgb(1, 0.965, 0.925, 0.875)
     cr.set_source(pat)
     cr.paint()
 
@@ -1491,10 +1547,11 @@ def prepare(n: int, scene: Scene, book: int = 1) -> None:
             scene.join(u, v)
     # ANGLES is Book I. Keyed by proposition number only, so I.5's pies
     # would otherwise land on II.5: A, B, C, D, E all exist there, and the
-    # wedges read as two pies on the square.
-    if book != 1:
+    # wedges read as two pies on the square. Book III has its own table.
+    angles = {1: ANGLES, 3: ANGLES3}.get(book, {})
+    if book == 2:
         return
-    for group in ANGLES.get(n, []):
+    for group in angles.get(n, []):
         for arm, vertex, other in group:
             for name in (arm, vertex, other):
                 # Arm ends of a given angle live in scene.arms, not scene.pts.
@@ -1576,6 +1633,15 @@ def render(n: int, scene: Scene, out: Path, book: int = 1, washes=None) -> None:
 
     regions = washes.get(n, [])
     fill = SQUARE_FILL.get(n)
+    if book == 3:
+        # The circle is the figure the enunciation names. A polygon wash would
+        # light the triangle the letters walk, which the proposition does not
+        # claim. The rose is the Book I gold wash in weight, so the chord and
+        # the diameter stay readable through it.
+        for name, r in scene.circs:
+            cr.set_source_rgba(*rgb(ROSE3), 0.85)
+            cr.arc(*pt(name), r * scale, 0, math.tau)
+            cr.fill()
     for i, names in enumerate(regions):
         if fill is not None:
             # One very light wash. The plate does not draw these squares.
@@ -1628,11 +1694,12 @@ def render(n: int, scene: Scene, out: Path, book: int = 1, washes=None) -> None:
     # are. Each equality group is one color and one radius; the next group
     # is the other set. Larger first, so a smaller pie is not covered.
     # No entry: the I.42 rose pie, at the I.42 card size.
-    # Book I only. I.5's pairs would otherwise mark II.5, where A–E exist.
-    groups = ANGLES.get(n, []) if book == 1 else []
-    marks = ANGLE_MARK.get(n) if book == 1 else None
+    # Book I only for the Book I table. I.5's pairs would otherwise mark II.5,
+    # where A–E exist. Book III uses its own table, and the clay.
+    groups = {1: ANGLES, 3: ANGLES3}.get(book, {}).get(n, [])
+    marks = {1: ANGLE_MARK, 3: ANGLE_MARK3}.get(book, {}).get(n)
     if marks is None:
-        marks = [(PIE_ALT, None)] * len(groups)
+        marks = [((AMBER, None) if book == 3 else (PIE_ALT, None))] * len(groups)
     if len(marks) != len(groups):
         raise SystemExit(f"I.{n}: angle mark count {len(marks)} != groups {len(groups)}")
     # Larger first, so a smaller pie is not covered. A hair (ANGLE_HAIR)
@@ -1662,7 +1729,7 @@ def render(n: int, scene: Scene, out: Path, book: int = 1, washes=None) -> None:
                 radius = min(radius * hair, span * 0.92)
             pts = (
                 angle_square(scene, arm, vertex, other, radius)
-                if n in SQUARE_MARK
+                if (book, n) in SQUARE_MARK
                 else angle_wedge(scene, arm, vertex, other, radius)
             )
             cr.move_to(*pt_of(pts[0]))
@@ -1686,7 +1753,7 @@ def render(n: int, scene: Scene, out: Path, book: int = 1, washes=None) -> None:
     # joins that point to the arc, which drew a stroke from "Proposition"
     # into the circle (I.1, I.2, I.3, I.12, I.22).
     cr.new_path()
-    line_book = {2: LINES2}.get(book, LINES)
+    line_book = {2: LINES2, 3: LINES3}.get(book, LINES)
     alt_book = {2: LINE_ALT2}.get(book, LINE_ALT)
     extra_book = {2: LINE_EXTRA2}.get(book, LINE_EXTRA)
     lit_segs = line_book.get(n, [])
@@ -1763,7 +1830,7 @@ def render(n: int, scene: Scene, out: Path, book: int = 1, washes=None) -> None:
             cr.stroke()
 
     # Book II names its lines in the blue brick. Brick is the Book I mark.
-    stroke_lines(lit_segs, BRICK2 if book == 2 else BRICK)
+    stroke_lines(lit_segs, {2: BRICK2, 3: WINE}.get(book, BRICK))
     stroke_lines(alt_segs, PIE)
     for color, segs in extra:
         stroke_lines(segs, color)
@@ -1796,7 +1863,7 @@ def render(n: int, scene: Scene, out: Path, book: int = 1, washes=None) -> None:
         x += math.cos(ang) * r_em * letter
         y += -math.sin(ang) * r_em * letter
         font(cr, letter, italic=True)
-        cr.set_source_rgb(*rgb(BLUE if book == 2 else NAVY))
+        cr.set_source_rgb(*rgb(type_of(book)))
         ext = cr.text_extents(name)
         cr.move_to(x - (ext.x_bearing + ext.width / 2), y - (ext.y_bearing + ext.height / 2))
         cr.show_text(name)
@@ -2107,6 +2174,31 @@ LINES2: dict[int, list[tuple[str, str]]] = {
 }
 LINE_ALT2: dict[int, list[tuple[str, str]]] = {}
 LINE_EXTRA2: dict[int, list[tuple[tuple[int, int, int], tuple[tuple[str, str], ...]]]] = {}
+
+# Book III. The enunciation names a circle, and the card washes it. The lines
+# are the ones the proposition is about, not the construction.
+# III.1 finds the center. AB is the chord drawn through, and CE is the
+# diameter that carries the center. D and F lie on them, so each named line is
+# the whole chord. GA, GD, and GB are the reductio, not the subject.
+LINES3: dict[int, list[tuple[str, str]]] = {
+    1: [("A", "B"), ("C", "E")],
+}
+
+# III.1: the right-angle at D, the one the construction draws. One set, a
+# square (SQUARE_MARK), not a pie. A pie would read as any angle. The side
+# is a hair of the shorter arm, the I.11 square, so the mark sits in the
+# corner and does not fill the straight line. The I.42 card size is capped
+# by that arm, and the square shrinks to a dot. GDB is the reductio, not
+# the subject.
+ANGLES3: dict[int, list[list[tuple[str, str, str]]]] = {
+    1: [[("C", "D", "B")]],
+}
+# Book III angle marks. Keyed by proposition, like ANGLE_MARK. The side is
+# a hair of the shorter arm, the I.11 square, not the I.42 card size: that
+# size is capped by the short arm DB, and the square shrinks to a dot.
+ANGLE_MARK3: dict[int, list[tuple[tuple[int, int, int], float | None]]] = {
+    1: [(AMBER, 0.28)],
+}
 
 
 def stamp_voice(path: Path) -> None:

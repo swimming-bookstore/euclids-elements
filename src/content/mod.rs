@@ -1,5 +1,6 @@
 pub mod book1;
 pub mod book2;
+pub mod book3;
 
 pub const BOOKS: [u8; 13] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 
@@ -11,6 +12,8 @@ pub const BOOKS: [u8; 13] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 /// `*parallelogram(EH)*` and `*rectangle(BH)*` name the figure by opposite
 /// corners. The straight-line between the letters is not the ink.
 /// `para` groups sentences into Fitzpatrick’s paragraphs for reading.
+/// A phrase that is only `# …` is a centered plate label (Corollary), not a
+/// spoken sentence. The `#` is the marker; the rest is the heading.
 #[derive(Clone, Copy, Debug)]
 pub struct Phrase {
     pub para: u8,
@@ -18,6 +21,11 @@ pub struct Phrase {
 }
 
 pub const fn s(para: u8, text: &'static str) -> Phrase {
+    Phrase { para, text }
+}
+
+/// Centered plate label. Not spoken, and not part of the paragraph under it.
+pub const fn h(para: u8, text: &'static str) -> Phrase {
     Phrase { para, text }
 }
 
@@ -34,6 +42,7 @@ pub fn propositions_in(book: u8) -> &'static [Proposition] {
     match book {
         1 => book1::PROPOSITIONS,
         2 => book2::PROPOSITIONS,
+        3 => book3::PROPOSITIONS,
         _ => &[],
     }
 }

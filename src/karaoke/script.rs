@@ -53,6 +53,9 @@ pub struct Token {
 pub struct Line {
     pub para: u8,
     pub tokens: Vec<Token>,
+    /// Centered plate label (`# Corollary`). Not a spoken sentence.
+    /// It still holds the plate: a zero length would skip the word.
+    pub head: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -77,6 +80,10 @@ impl Script {
     }
 }
 
+/// How long a plate label stays up. It is not sung, but a zero length
+/// skips it, and the record window never shows the word (III.1).
+const HEAD_MS: u32 = 1600;
+
 pub fn compile(phrases: &[crate::content::Phrase], map: &impl PartsMap, timing: Timing) -> Script {
     // "the angle *BAC*" and a later "triangle *ABC*" share a phrase list.
     // Each letter-run is classified from the words that introduce it, not
@@ -84,9 +91,22 @@ pub fn compile(phrases: &[crate::content::Phrase], map: &impl PartsMap, timing: 
     Script {
         lines: phrases
             .iter()
-            .map(|p| Line {
-                para: p.para,
-                tokens: tokenize(p.text, map, &timing),
+            .map(|p| {
+                let head = p.text.starts_with("# ");
+                let src = if head { &p.text[2..] } else { p.text };
+                let mut tokens = tokenize(src, map, &timing);
+                // Shown, not sung. The hold is long enough to read the label
+                // before the porism starts.
+                if head {
+                    for tok in &mut tokens {
+                        tok.dur_ms = if tok.cite { 0 } else { HEAD_MS };
+                    }
+                }
+                Line {
+                    para: p.para,
+                    tokens,
+                    head,
+                }
             })
             .collect(),
     }
@@ -97,7 +117,9 @@ pub fn compile(phrases: &[crate::content::Phrase], map: &impl PartsMap, timing: 
 pub fn hold_for_voice(script: &mut Script) {
     for line in &mut script.lines {
         for tok in &mut line.tokens {
-            if tok.cite || tok.dur_ms == 0 {
+            // A plate label already holds for HEAD_MS. Do not stretch it,
+            // and do not zero it — that skips the word on the plate.
+            if line.head || tok.cite || tok.dur_ms == 0 {
                 continue;
             }
             let bare: String = tok
