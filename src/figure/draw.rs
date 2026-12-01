@@ -189,8 +189,9 @@ impl Figure {
                     ));
                 }
                 Mark::Arc { id, a, b, via } => {
-                    if id.starts_with("hl-") && !lit(id) {
+                    if id.starts_with("hl-") && !id.starts_with("hl-plate-") && !lit(id) {
                         // A circumference highlight. Unlit, it would grey the circle.
+                        // A plate arc (III.2's outer line) is ink, so it stays.
                     } else {
                         let d = if id.starts_with("circ-") {
                             arc_upper_d(*a, *b, *via, y)

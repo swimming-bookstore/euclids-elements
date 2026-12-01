@@ -14,6 +14,16 @@ struct Circ {
     letters: String,
 }
 
+/// A drawn arc the proof names, with the point the stroke bends through.
+///
+/// III.2's outer line is the arc A–E–B. The via is the plate bend, so a
+/// three-letter name can tell that arc from the other way round the circle.
+struct NamedArc {
+    a: &'static str,
+    b: &'static str,
+    via: V2,
+}
+
 /// A spoken name whose ink is not the straight-line between the letters.
 ///
 /// I.43 calls the parallelograms about the diagonal *EH* and *FG*, and the
@@ -52,6 +62,7 @@ pub struct Diagram {
     arms: Vec<Arm>,
     regions: Vec<Region>,
     polys: Vec<Poly>,
+    arcs: Vec<NamedArc>,
     /// A vertex whose angle names a ray past the first letter on it.
     /// II.12's angle at D is the right-angle on DC, and DC is D–A–C.
     /// II.13's angle at B is ABC, and BC is B–D–C. The letter in between
@@ -70,6 +81,7 @@ impl Diagram {
             arms: Vec::new(),
             regions: Vec::new(),
             polys: Vec::new(),
+            arcs: Vec::new(),
             angle_far: Vec::new(),
         }
     }
@@ -503,17 +515,88 @@ impl Diagram {
     /// Drawn only while lit, so it does not grey out the circle. `*arc(AB)*`
     /// lights this arc, not the chord.
     pub fn highlight_arc(&mut self, a: &'static str, b: &'static str, center: &str) -> &mut Self {
-        let id = format!("hl-{}{}", a.to_ascii_lowercase(), b.to_ascii_lowercase());
         let c = self.at(center);
         let pa = self.at(a);
         let pb = self.at(b);
-        let via = minor_via(c, pa, pb);
-        self.fig.arc(&id, pa, pb, via);
+        self.arc_named(a, b, minor_via(c, pa, pb))
+    }
+
+    /// A plate arc from `a` to `b` through `via`, named by those two ends.
+    ///
+    /// III.2 draws the reductio outside the circle as one circular arc, not as
+    /// the chord. `*AE*` lights this stroke. The via is the plate bend, so the
+    /// name is this way round and not the long way. The id is `hl-` so the
+    /// name still resolves, and `hl-plate-` so the ink is drawn when nothing
+    /// is lit — a bare `hl-` arc is a circumference highlight and stays off.
+    pub fn arc_named(&mut self, a: &'static str, b: &'static str, via: V2) -> &mut Self {
+        let id = format!(
+            "hl-plate-{}{}",
+            a.to_ascii_lowercase(),
+            b.to_ascii_lowercase()
+        );
+        self.fig.arc(&id, self.at(a), self.at(b), via);
         self.named.push(Circ {
             id,
             letters: format!("{a}{b}").to_ascii_uppercase(),
         });
+        self.arcs.push(NamedArc { a, b, via });
         self
+    }
+
+    /// The same plate arc, drawn as the pieces a letter on it cuts.
+    ///
+    /// One path cannot stop at a point on it. III.2's angle at A is DAE, and
+    /// AE is the outer arc up to E — lighting the whole arc would paint EB
+    /// too. `cuts` are the letters on the stroke, in order from `a` to `b`.
+    /// The whole name still lights every piece.
+    pub fn arc_named_cut(
+        &mut self,
+        a: &'static str,
+        b: &'static str,
+        via: V2,
+        cuts: &[&'static str],
+    ) -> &mut Self {
+        let mut pts = vec![a];
+        pts.extend_from_slice(cuts);
+        pts.push(b);
+        let letters = format!("{a}{b}").to_ascii_uppercase();
+        for w in pts.windows(2) {
+            let id = format!(
+                "hl-plate-{}{}",
+                w[0].to_ascii_lowercase(),
+                w[1].to_ascii_lowercase()
+            );
+            let bend = self.arc_via(a, b, via, w[0], w[1]);
+            self.fig.arc(&id, self.at(w[0]), self.at(w[1]), bend);
+            self.named.push(Circ {
+                id,
+                letters: letters.clone(),
+            });
+        }
+        self.arcs.push(NamedArc { a, b, via });
+        self
+    }
+
+    /// A point of the arc `a`–`via`–`b`, midway in angle between `p` and `q`.
+    fn arc_via(&self, a: &str, b: &str, via: V2, p: &str, q: &str) -> V2 {
+        let start = self.at(a);
+        let end = self.at(b);
+        let (c, r) = circle_of(start, end, via).unwrap_or((via, 1.0));
+        let ang = |v: V2| (v.y - c.y).atan2(v.x - c.x);
+        let to = |v: V2| (ang(v) - ang(start)).rem_euclid(std::f64::consts::TAU);
+        let span = to(end);
+        let via_on = to(via) <= span;
+        let at = |name: &str| {
+            let t = to(self.at(name));
+            if via_on { t } else { (std::f64::consts::TAU - t).rem_euclid(std::f64::consts::TAU) }
+        };
+        let mid = (at(p) + at(q)) / 2.0;
+        let theta = if via_on {
+            ang(start) + mid
+        } else {
+            ang(start) - mid
+        };
+        V2::new(c.x + r * theta.cos(), c.y + r * theta.sin())
     }
 
     /// Consecutive segments along a produced line.
@@ -1203,6 +1286,12 @@ impl Diagram {
         if let Some(ids) = self.along_sides(a, b) {
             return ids;
         }
+        // A named arc (III.2's AE, a piece of the outer line AB) before a
+        // stroke the point merely lies near. E sits beside DA; that radius
+        // is not the outer line.
+        if let Some(id) = self.arc_piece(a, b) {
+            return vec![id];
+        }
         if let Some(id) = self.stroke_through(a, b).or_else(|| self.stroke_through(b, a)) {
             return vec![id];
         }
@@ -1210,31 +1299,38 @@ impl Diagram {
     }
 
     /// Strokes of a bent spoken line (`GC` as G–A–C), not another walk.
+    ///
+    /// A two-letter name that is also a drawn arc, and not a bent chain, is
+    /// that arc. III.2's AE is the piece of the outer line. The straight-line
+    /// check runs first, so a collinear chain is not stolen by an arc of the
+    /// same letters.
     fn along_sides(&self, a: &'static str, b: &'static str) -> Option<Vec<String>> {
         let want = sorted_letters(&format!("{a}{b}"));
-        let poly = self.polys.iter().find(|p| sorted_letters(&p.letters) == want)?;
-        let pts = &poly.points;
-        if pts.len() < 2 {
-            return None;
-        }
-        let ends = (*pts.first().unwrap() == a && *pts.last().unwrap() == b)
-            || (*pts.first().unwrap() == b && *pts.last().unwrap() == a);
-        if !ends {
-            return None;
-        }
-        let mut out = Vec::new();
-        for w in pts.windows(2) {
-            if let Some(ids) = self.straight(w[0], w[1]) {
-                out.extend(ids);
-            } else if let Some(id) = self.edge_id(w[0], w[1]) {
-                out.push(id);
-            } else {
+        if let Some(poly) = self.polys.iter().find(|p| sorted_letters(&p.letters) == want) {
+            let pts = &poly.points;
+            if pts.len() < 2 {
                 return None;
             }
+            let ends = (*pts.first().unwrap() == a && *pts.last().unwrap() == b)
+                || (*pts.first().unwrap() == b && *pts.last().unwrap() == a);
+            if !ends {
+                return None;
+            }
+            let mut out = Vec::new();
+            for w in pts.windows(2) {
+                if let Some(ids) = self.straight(w[0], w[1]) {
+                    out.extend(ids);
+                } else if let Some(id) = self.edge_id(w[0], w[1]) {
+                    out.push(id);
+                } else {
+                    return None;
+                }
+            }
+            out.sort();
+            out.dedup();
+            return Some(out);
         }
-        out.sort();
-        out.dedup();
-        Some(out)
+        self.named_arc(a, b).map(|id| vec![id])
     }
 
     /// Boundary strokes of the parallelogram named by opposite corners `a`, `b`.
@@ -1307,8 +1403,13 @@ impl Diagram {
             return out;
         }
         // A three-letter name that is a registered figure (II.5's gnomon NOP),
-        // not the triangle the letters would otherwise walk.
+        // not the triangle the letters would otherwise walk. A drawn arc of
+        // the same letters (III.2's AEB, the outer line) is that arc, not the
+        // radii the graph would walk.
         if let Some(ids) = self.named_region(key) {
+            return ids;
+        }
+        if let Some(ids) = self.named_line_arc(&[a, b, c]) {
             return ids;
         }
         let mut out = self.pair(a, b);
@@ -1432,12 +1533,91 @@ impl Diagram {
         out
     }
 
-    fn named_arc(&self, a: &str, b: &str) -> Option<String> {
-        let want = sorted_letters(&format!("{a}{b}"));
-        self.named.iter().find_map(|c| {
-            (c.id.starts_with("hl-") && sorted_letters(&c.letters) == want).then(|| c.id.clone())
+    /// The drawn arc piece between `a` and `b`.
+    ///
+    /// The whole plate arc answers a name of its two ends. A letter on the
+    /// stroke answers only the piece that stops there: III.2's angle at A is
+    /// DAE, so AE is the outer arc up to E, not on through B.
+    fn arc_piece(&self, a: &str, b: &str) -> Option<String> {
+        if let Some(id) = self.named_arc(a, b) {
+            return Some(id);
+        }
+        self.arcs.iter().find_map(|arc| {
+            let on = |p: &str, q: &str| {
+                self.arc_has(arc.a, arc.b, p) == Some(true) && (q == arc.a || q == arc.b)
+            };
+            if !(on(a, b) || on(b, a)) {
+                return None;
+            }
+            let (from, to) = if a == arc.a || a == arc.b { (a, b) } else { (b, a) };
+            self.named_arc(from, to)
         })
     }
+
+    fn named_arc(&self, a: &str, b: &str) -> Option<String> {
+        let want = sorted_letters(&format!("{a}{b}"));
+        // A cut is named by its own ends (hl-plate-ae), even when the
+        // registered letters are the whole arc. The whole name is every piece.
+        self.named.iter().find_map(|c| {
+            let ends = c.id.rsplit('-').next().unwrap_or("").to_ascii_uppercase();
+            (c.id.starts_with("hl-") && sorted_letters(&ends) == want).then(|| c.id.clone())
+        }).or_else(|| {
+            self.named.iter().find_map(|c| {
+                (c.id.starts_with("hl-") && sorted_letters(&c.letters) == want).then(|| c.id.clone())
+            })
+        })
+    }
+
+    /// A three-letter name whose ink is one drawn arc, with the middle letter
+    /// on it. III.2's AEB is the outer line: the arc is cut at E, and both
+    /// pieces are that name. The radii are a shorter walk, and they are not.
+    fn named_line_arc(&self, letters: &[&'static str]) -> Option<Vec<String>> {
+        if letters.len() != 3 {
+            return None;
+        }
+        let on = self.arc_has(letters[0], letters[2], letters[1])?;
+        if !on {
+            return None;
+        }
+        let mut ids: Vec<String> = self
+            .named
+            .iter()
+            .filter(|c| {
+                c.id.starts_with("hl-") && sorted_letters(&c.letters) == sorted_letters(&format!("{}{}", letters[0], letters[2]))
+            })
+            .map(|c| c.id.clone())
+            .collect();
+        if ids.is_empty() {
+            return None;
+        }
+        ids.extend([
+            letters[0].to_string(),
+            letters[1].to_string(),
+            letters[2].to_string(),
+        ]);
+        Some(ids)
+    }
+
+    /// `mid` lies on the drawn arc from `a` to `b`, not on the other way round.
+    fn arc_has(&self, a: &str, b: &str, mid: &str) -> Option<bool> {
+        let arc = self.arcs.iter().find(|arc| {
+            (arc.a == a && arc.b == b) || (arc.a == b && arc.b == a)
+        })?;
+        let start = self.at(arc.a);
+        let end = self.at(arc.b);
+        let (c, r) = circle_of(start, end, arc.via)?;
+        let pm = self.at(mid);
+        if (pm.dist(c) - r).abs() > 0.5 {
+            return Some(false);
+        }
+        let ang = |p: V2| (p.y - c.y).atan2(p.x - c.x);
+        let to = |p: V2| (ang(p) - ang(start)).rem_euclid(std::f64::consts::TAU);
+        let span = to(end);
+        let via_on = to(arc.via) <= span;
+        let at = to(pm);
+        Some(if via_on { at <= span } else { at >= span })
+    }
+
     /// A four-letter figure name (*ACDB*, trapezium *ABGD*) is the polygon of
     /// those vertices in order. A corner that only lies on a stroke (G, the
     /// crossing EB × DC) still names that stroke, so ABGD turns at G instead
@@ -1501,14 +1681,21 @@ impl Diagram {
     }
 
     fn ray_reaches(&self, v: &'static str, end: &'static str) -> bool {
-        self.straight(v, end).is_some() || self.edge_id(v, end).is_some()
+        self.straight(v, end).is_some()
+            || self.edge_id(v, end).is_some()
+            || self.arc_piece(v, end).is_some()
     }
 
     /// The drawn ray that leaves `v` toward `end` when `end` itself is not
-    /// on a stroke from `v`. Prefer the neighbour of `v` whose direction is
-    /// closest to `end`, then keep walking the drawn chain while each next
-    /// stroke still heads toward `end` (F→D→G — the plate bends at D).
+    /// on a stroke from `v`. A named arc from the vertex (III.2's angle at A
+    /// is DAE, and AE is the outer arc) is that ray. Otherwise prefer the
+    /// neighbour of `v` whose direction is closest to `end`, then keep walking
+    /// the drawn chain while each next stroke still heads toward `end`
+    /// (F→D→G — the plate bends at D).
     fn ray_toward(&self, v: &'static str, end: &'static str) -> Vec<String> {
+        if let Some(id) = self.named_arc(v, end) {
+            return vec![v.to_string(), end.to_string(), id];
+        }
         let pv = self.at(v);
         let pe = self.at(end);
         let want = pe.sub(pv);
@@ -1565,6 +1752,17 @@ impl Diagram {
     /// Edges from `v` toward `end`: the collinear segment if one exists,
     /// otherwise only a direct edge. Never a path around the figure.
     fn angle_ray(&self, v: &'static str, end: &'static str) -> Vec<String> {
+        // An arc is this ray when the vertex lies on it and the named end is
+        // the other end. III.2's angle at A is DAE, and AE is the outer arc.
+        // The angle at E is DEB, and EB is that same arc: E lies on it, and
+        // the arc does not have to start at E. DEB's other ray is the straight
+        // line DE; D is an end of the arc, but the arc does not leave D, so
+        // the straight ray wins there.
+        if self.arc_piece(v, end).is_some() && self.straight(v, end).is_none() {
+            if let Some(id) = self.arc_piece(v, end) {
+                return vec![v.to_string(), end.to_string(), id];
+            }
+        }
         let mut out = vec![v.to_string()];
         if let Some(ids) = self.straight(v, end) {
             out.push(end.to_string());
@@ -1606,10 +1804,11 @@ impl Diagram {
     fn straight(&self, start: &'static str, goal: &'static str) -> Option<Vec<String>> {
         let a = self.at(start);
         let b = self.at(goal);
+        let slack = 1e-6 * a.dist(b).max(1.0);
         let mut on: Vec<(&'static str, f64)> = self
             .pts
             .iter()
-            .filter(|(n, p)| n.len() == 1 && p.on_seg(a, b, 1e-4))
+            .filter(|(n, p)| n.len() == 1 && p.on_seg(a, b, slack))
             .map(|(n, p)| (*n, a.dist(*p)))
             .collect();
         on.sort_by(|x, y| x.1.partial_cmp(&y.1).unwrap());
@@ -1635,11 +1834,14 @@ impl Diagram {
     /// G in I.35 is the crossing EB × DC, not an end, so GB has no edge of
     /// its own — but G lies on stroke `eb`, and that stroke is what the
     /// trapezium lights. A merely collinear neighbour is not a hit: `b` must
-    /// sit on the segment that was actually drawn.
+    /// sit on the segment that was actually drawn. The slack scales with the
+    /// stroke, so a point off a long radius (III.2's E, beside DA) is not on it.
     fn stroke_through(&self, a: &str, b: &str) -> Option<String> {
         let pb = self.at(b);
         self.adj.get(a)?.iter().find_map(|e| {
-            (e.to != b && pb.on_seg(self.at(a), self.at(e.to), 1e-3)).then(|| e.id.clone())
+            let end = self.at(e.to);
+            let slack = 1e-6 * self.at(a).dist(end).max(1.0);
+            (e.to != b && pb.on_seg(self.at(a), end, slack)).then(|| e.id.clone())
         })
     }
 
@@ -1705,6 +1907,21 @@ fn minor_via(c: V2, a: V2, b: V2) -> V2 {
     c.add(dir.mul(c.dist(a)))
 }
 
+/// Center and radius of the circle through three points.
+fn circle_of(a: V2, b: V2, c: V2) -> Option<(V2, f64)> {
+    let d = 2.0 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+    if d.abs() < 1e-9 {
+        return None;
+    }
+    let a2 = a.x * a.x + a.y * a.y;
+    let b2 = b.x * b.x + b.y * b.y;
+    let c2 = c.x * c.x + c.y * c.y;
+    let ux = (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d;
+    let uy = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d;
+    let o = V2::new(ux, uy);
+    Some((o, o.dist(a)))
+}
+
 #[cfg(test)]
 mod tests {
     use crate::figure::{
@@ -1719,6 +1936,7 @@ mod tests {
         book1_prop41, book1_prop42, book1_prop43, book1_prop44,
         book1_prop45, book1_prop46, book1_prop47, book1_prop48,
     };
+    use super::super::geom::V2;
     use crate::figure::book2_prop1;
     use crate::figure::book2_prop2;
     use crate::figure::book2_prop3;
@@ -4704,5 +4922,62 @@ mod tests {
         assert!(a.contains("letter-layer"));
         assert!(a.contains("class=\"letter"));
         assert!(b.contains("class=\"letter"));
+    }
+
+    #[test]
+    fn iii2_outer_arc_is_the_plate() {
+        // PDF p. 72. D is the center. A and B are on the circumference, and
+        // the chord AB is inside — the plate does not draw it. AEB is the
+        // outer arc of the reductio. F is where DE meets the circumference,
+        // so DF equals the radius and E is past it, on the arc. DA equals DB.
+        let d = crate::figure::book3_prop2();
+        let center = d.at("D");
+        let a = d.at("A");
+        let b = d.at("B");
+        let e = d.at("E");
+        let f = d.at("F");
+        let r = center.dist(a);
+        assert!((r - 100.0).abs() < 0.01, "the radius is the scale");
+        assert!((center.dist(b) - r).abs() < 0.01, "B is on the circumference");
+        assert!((center.dist(d.at("C")) - r).abs() < 0.01, "C is on the circumference");
+        assert!((center.dist(f) - r).abs() < 0.01, "F is the cut on the circumference");
+        assert!(center.dist(e) > r, "E is outside the circle");
+        // F lies on DE. The cross product of DF and DE is zero, and F is between.
+        let df = f.sub(center);
+        let de = e.sub(center);
+        assert!((df.x * de.y - df.y * de.x).abs() < 1e-6, "F is on the ray DE");
+        assert!(df.dot(de) > 0.0 && df.len() < de.len(), "F is between D and E");
+        // A, E, and B are not one straight-line. The plate bends outside.
+        let ae = e.sub(a);
+        let ab = b.sub(a);
+        let bend = (ae.x * ab.y - ae.y * ab.x).abs() / ab.len();
+        assert!(bend > 10.0, "AEB is the outer arc, not the chord, bend {bend}");
+        // E sits on that arc, the circle through A, the plate bend, and B.
+        let o = V2::new(-19.806650508434995, -22.484431108944445);
+        let outer = 80.20296203731041;
+        assert!((a.dist(o) - outer).abs() < 0.05, "A is on the outer circle");
+        assert!((e.dist(o) - outer).abs() < 0.05, "E is on the outer arc");
+        assert!((b.dist(o) - outer).abs() < 0.05, "B is on the outer arc");
+        // The name is the arc, not the radii the graph would walk.
+        let aeb = d.highlight("AEB");
+        assert!(has(&aeb, "hl-plate-ae") && has(&aeb, "hl-plate-eb"), "AEB lights the outer arc, got {aeb:?}");
+        assert!(!has(&aeb, "da") && !has(&aeb, "db"), "AEB is not the radii");
+        let ae = d.highlight("AE");
+        assert!(has(&ae, "hl-plate-ae") && !has(&ae, "hl-plate-eb"), "AE stops at E, got {ae:?}");
+        let dae = d.highlight_angle("DAE");
+        assert!(has(&dae, "da") && has(&dae, "hl-plate-ae"), "DAE is the radius and the arc, got {dae:?}");
+        assert!(!has(&dae, "hl-plate-eb"), "DAE stops at E, got {dae:?}");
+        assert!(!has(&dae, "df") && !has(&dae, "fe"), "DAE is not the radius to E, got {dae:?}");
+        // Prop. 1.16: the side AEB is produced, so angle DEB is the exterior
+        // angle at E. One ray is the straight-line DE. The other is EB, the
+        // outer arc, not the radius DB.
+        let deb = d.highlight_angle("DEB");
+        assert!(has(&deb, "df") && has(&deb, "fe"), "DEB includes the ray DE, got {deb:?}");
+        assert!(has(&deb, "hl-plate-eb"), "DEB's other ray is the outer arc, got {deb:?}");
+        assert!(!has(&deb, "hl-plate-ae"), "DEB stops at E, got {deb:?}");
+        assert!(!has(&deb, "db"), "DEB is not the radius DB, got {deb:?}");
+        let dbe = d.highlight_angle("DBE");
+        assert!(has(&dbe, "db") && has(&dbe, "hl-plate-eb"), "DBE is the radius and the arc, got {dbe:?}");
+        assert!(!has(&dbe, "hl-plate-ae"), "DBE stops at E, got {dbe:?}");
     }
 }

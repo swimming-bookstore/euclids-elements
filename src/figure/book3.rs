@@ -50,3 +50,57 @@ pub fn book3_prop1() -> Diagram {
     d.dots(&["A", "B", "C", "D", "E", "F", "G"]);
     d
 }
+
+/// III.2 — Fitzpatrick English plate (Elements PDF p. 72).
+///
+/// A chord joining two points on a circumference falls inside the circle. ABC
+/// is the circle, and A and B are the two points. The chord AB is inside, and
+/// the plate does not draw it. The reductio draws the joining line outside,
+/// like AEB: one circular arc, not the chord, with E the outer point on it.
+/// D is the center. DA and DB are joined, and DFE is drawn through. F is where
+/// that ray meets the circumference, and E is where it meets the outer arc.
+///
+/// One scale, the radius = 100. A is on the left of the circle, B at the
+/// bottom, C on the upper right — the three letters of the circumference. The
+/// outer arc leaves A and meets B past the circle, on the lower left. Its
+/// center is the plate center, not D, so the arc bulges out and E sits on it.
+/// DA equals DB, both radii. Vertex letters sit on the measured tip→glyph
+/// heading.
+pub fn book3_prop2() -> Diagram {
+    let mut d = Diagram::new();
+    // PDF p. 72, the English figure. The circle has radius 72.82 pt. A is on
+    // the left, B at the bottom, C up and to the right. The outer arc is a
+    // second circle, center 0.1981 of the radius left of D and 0.2248 below,
+    // radius 0.8020. E is where the ray from D at −122.35° meets that arc.
+    let r = 100.0;
+    d.put("D", V2::new(0.0, 0.0), Place::Deg(72.0));
+    // A and B are the two cuts of the circumference and the outer arc, so the
+    // radii meet the arc. The plate headings are −173.21° and −89.55°.
+    d.polar("A", "D", r, -173.2082491934421, Place::Deg(154.4));
+    d.polar("B", "D", r, -89.54573214475357, Place::Deg(-72.8));
+    d.polar("C", "D", r, 45.0, Place::Deg(46.3));
+    // The outer arc's center, from the three cubics, is 0.1981 of the radius
+    // left of D and 0.2248 below, and the arc radius is 0.8020. The ray from D
+    // at −122.35° meets that arc at E and the circumference at F, so D, F, and
+    // E are one line. The coordinates are that intersection, not a heading
+    // from the arc's center: a point of the outer circle on the ray's heading
+    // is not on the ray.
+    d.put("E", V2::new(-58.671694247281025, -92.641565419974), Place::Deg(-106.2));
+    d.polar("F", "D", r, -122.34687090258385, Place::Deg(88.2));
+    d.chain(&["D", "F", "E"]);
+    d.join("D", "A");
+    d.join("D", "B");
+    // AEB is the outer arc. The via is the plate bend, −135° on that circle,
+    // so the stroke leaves the circle and comes back at B. The chord AB is
+    // inside, and the plate does not draw it.
+    let via = V2::new(-76.51870883626442, -79.19648943677389);
+    d.arc_named_cut("A", "B", via, &["E"]);
+    // Circle ABC, center D, through A. The name lights the circumference.
+    d.circle("ABC", "D", "A");
+    // The angle at A is DAE, and AE is the outer arc, so the ray does not
+    // stop at a chord. The angle at B is DBE, the same way.
+    d.angle_far("A", "B");
+    d.angle_far("B", "A");
+    d.dots(&["A", "B", "C", "D", "E", "F"]);
+    d
+}

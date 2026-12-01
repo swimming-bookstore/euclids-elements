@@ -1,6 +1,6 @@
 # Euclid’s Elements
 
-Leptos (WASM) shell for all 13 books. Book I Propositions 1–48, Book II Propositions 1–14, and Book III Proposition 1 are filled in.
+Leptos (WASM) shell for all 13 books. Book I Propositions 1–48, Book II Propositions 1–14, and Book III Propositions 1–2 are filled in.
 
 ```bash
 trunk serve
