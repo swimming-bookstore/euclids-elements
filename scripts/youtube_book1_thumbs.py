@@ -835,6 +835,9 @@ class Scene:
         # 0.150. II.7's plate stroke is 0.120, set from the figure.
         self.dash = 0.150
         self.arc_list: list[tuple[V2, V2, V2]] = []
+        # Named plate arcs, by ends. III.2's outer line is one of these, not a
+        # chord, so the card lights the arc.
+        self.named_arcs: dict[tuple[str, str], tuple[V2, V2, V2]] = {}
         self.dot_pts: list[V2] = []
         self.clip_box: tuple[V2, V2] | None = None
         # Points the fit ignores. A light square the plate does not draw
@@ -993,6 +996,13 @@ class Scene:
         nlen = math.hypot(nx, ny) or 1.0
         via = V2(mid.x + nx / nlen * sag, mid.y + ny / nlen * sag)
         self.arc_list.append((pa, pb, via))
+
+    def arc_named(self, a: str, b: str, via: V2) -> None:
+        # III.2's outer line. The plate draws it as an arc, not the chord.
+        # The ends are kept so the card can light this stroke and not the radii.
+        pa, pb = self.at(a), self.at(b)
+        self.arc_list.append((pa, pb, via))
+        self.named_arcs[(a, b)] = (pa, pb, via)
 
     def semicircle(self, _letters: str, a: str, b: str, sag: float) -> None:
         # II.14's semi-circle BHF. The card draws the arc; the wash is the
@@ -1310,6 +1320,11 @@ def font(cr, size, bold=False, italic=False):
         cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL,
     )
     cr.set_font_size(size)
+
+
+def _named_arc(scene: Scene, a: str, b: str):
+    """The plate arc whose ends are `a` and `b`, if one was named."""
+    return scene.named_arcs.get((a, b)) or scene.named_arcs.get((b, a))
 
 
 def arc_points(a: V2, b: V2, via: V2, n: int = 48) -> list[tuple[float, float]]:
@@ -1825,6 +1840,18 @@ def render(n: int, scene: Scene, out: Path, book: int = 1, washes=None) -> None:
         cr.set_line_width(13)
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
         for a, b in segs:
+            named = _named_arc(scene, a, b)
+            if named is not None:
+                # The plate stroke is the arc, not the chord.
+                pa, pb, via = named
+                pts = arc_points(pa, pb, via)
+                if len(pts) < 2:
+                    continue
+                cr.move_to(*pt_of(V2(*pts[0])))
+                for x, y in pts[1:]:
+                    cr.line_to(*pt_of(V2(x, y)))
+                cr.stroke()
+                continue
             cr.move_to(*pt(a))
             cr.line_to(*pt(b))
             cr.stroke()
@@ -2180,8 +2207,12 @@ LINE_EXTRA2: dict[int, list[tuple[tuple[int, int, int], tuple[tuple[str, str], .
 # III.1 finds the center. AB is the chord drawn through, and CE is the
 # diameter that carries the center. D and F lie on them, so each named line is
 # the whole chord. GA, GD, and GB are the reductio, not the subject.
+# III.2 says the straight-line joining the two points falls inside. The plate
+# draws the reductio outside, as the arc AEB, and that is the line the card
+# marks. The chord AB is not drawn. DA, DB, and DE are the proof.
 LINES3: dict[int, list[tuple[str, str]]] = {
     1: [("A", "B"), ("C", "E")],
+    2: [("A", "B")],
 }
 
 # III.1: the right-angle at D, the one the construction draws. One set, a
@@ -2189,7 +2220,8 @@ LINES3: dict[int, list[tuple[str, str]]] = {
 # is a hair of the shorter arm, the I.11 square, so the mark sits in the
 # corner and does not fill the straight line. The I.42 card size is capped
 # by that arm, and the square shrinks to a dot. GDB is the reductio, not
-# the subject.
+# the subject. III.2 is about a line, not an angle, so DAE and DBE take no
+# mark.
 ANGLES3: dict[int, list[list[tuple[str, str, str]]]] = {
     1: [[("C", "D", "B")]],
 }

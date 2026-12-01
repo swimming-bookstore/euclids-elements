@@ -1,5 +1,5 @@
 use super::{h, s, Proposition};
-use crate::figure::book3_prop1;
+use crate::figure::{book3_prop1, book3_prop2};
 
 pub const PROP_1: Proposition = Proposition {
     book: 3,
@@ -36,4 +36,32 @@ pub const PROP_1: Proposition = Proposition {
     ],
 };
 
-pub const PROPOSITIONS: &[Proposition] = &[PROP_1];
+pub const PROP_2: Proposition = Proposition {
+    book: 3,
+    number: 2,
+    enunciation: "If two points are taken at random on the circumference of a circle then the straight-line joining the points will fall inside the circle.",
+    figure: book3_prop2,
+    phrases: &[
+        s(1, "Let *circle(ABC)* be a circle, and let two points *A* and *B* have been taken at random on its circumference."),
+        s(1, "I say that the straight-line joining *A* to *B* will fall inside the circle."),
+        s(2, "For (if) not then, if possible, let it fall outside (the circle), like *AEB* (in the figure)."),
+        s(2, "And let the center of the circle *circle(ABC)* have been found, and let it be (at point) *D*.{[Prop. 3.1]}"),
+        s(2, "And let *DA* and *DB* have been joined, and let *DFE* have been drawn through."),
+        s(3, "Therefore, since *DA* is equal to *DB*, the angle *angle(DAE)* (is) thus also equal to *angle(DBE)*.{[Prop. 1.5]}"),
+        s(3, "And since in triangle *triangle(DAE)* the one side, *AEB*, has been produced, angle *angle(DEB)* (is) thus greater than *angle(DAE)*.{[Prop. 1.16]}"),
+        s(3, "And *angle(DAE)* (is) equal to *angle(DBE)*.{[Prop. 1.5]}"),
+        s(3, "Thus, *angle(DEB)* (is) greater than *angle(DBE)*."),
+        s(3, "And the greater angle is subtended by the greater side.{[Prop. 1.19]}"),
+        s(3, "Thus, *DB* (is) greater than *DE*."),
+        s(3, "And *DB* (is) equal to *DF*."),
+        s(3, "Thus, *DF* (is) greater than *DE*, the lesser than the greater."),
+        s(3, "The very thing is impossible."),
+        s(3, "Thus, the straight-line joining *A* to *B* will not fall outside the circle."),
+        s(3, "So, similarly, we can show that neither (will it fall) on the circumference itself."),
+        s(3, "Thus, (it will fall) inside (the circle)."),
+        s(4, "Thus, if two points are taken at random on the circumference of a circle then the straight-line joining the points will fall inside the circle."),
+        s(4, "(Which is) the very thing it was required to show."),
+    ],
+};
+
+pub const PROPOSITIONS: &[Proposition] = &[PROP_1, PROP_2];

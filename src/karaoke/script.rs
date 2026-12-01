@@ -4489,4 +4489,46 @@ mod tests {
             "the cut at E is the point: {at_e:?}"
         );
     }
+
+    #[test]
+    fn iii2_names_the_outer_arc() {
+        let fig = crate::figure::book3_prop2();
+        let phrases = crate::content::get(3, 2).unwrap().phrases;
+        let script = compile(phrases, &fig, Timing::default());
+        let runs = |word: &str| {
+            script
+                .lines
+                .iter()
+                .flat_map(|l| l.tokens.iter())
+                .filter(|t| letter_key(&t.text) == word && !t.parts.is_empty())
+                .map(|t| t.parts.clone())
+                .collect::<Vec<_>>()
+        };
+        let has = |parts: &[String], id: &str| parts.iter().any(|s| s == id);
+        let aeb = runs("AEB");
+        assert!(
+            aeb.iter().all(|p| has(p, "hl-plate-ae") && has(p, "hl-plate-eb") && !has(p, "da") && !has(p, "db")),
+            "AEB is the outer arc, not the radii: {aeb:?}"
+        );
+        let dae = runs("DAE");
+        assert!(
+            dae.iter().all(|p| has(p, "hl-plate-ae") && has(p, "da") && !has(p, "hl-plate-eb") && !has(p, "db")),
+            "DAE is the radius and the arc: {dae:?}"
+        );
+        let dbe = runs("DBE");
+        assert!(
+            dbe.iter().all(|p| has(p, "hl-plate-eb") && has(p, "db") && !has(p, "hl-plate-ae")),
+            "DBE is the radius and the arc: {dbe:?}"
+        );
+        let deb = runs("DEB");
+        assert!(
+            deb.iter().all(|p| has(p, "df") && has(p, "fe") && has(p, "hl-plate-eb") && !has(p, "hl-plate-ae") && !has(p, "db")),
+            "DEB is the exterior angle: the ray DE and the outer arc, not DB: {deb:?}"
+        );
+        let abc = runs("ABC");
+        assert!(
+            abc.iter().all(|p| has(p, "circ-abc")),
+            "ABC is the circle: {abc:?}"
+        );
+    }
 }
