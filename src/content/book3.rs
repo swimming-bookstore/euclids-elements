@@ -1,5 +1,5 @@
 use super::{h, s, Proposition};
-use crate::figure::{book3_prop1, book3_prop2};
+use crate::figure::{book3_prop1, book3_prop2, book3_prop3, book3_prop4};
 
 pub const PROP_1: Proposition = Proposition {
     book: 3,
@@ -64,4 +64,56 @@ pub const PROP_2: Proposition = Proposition {
     ],
 };
 
-pub const PROPOSITIONS: &[Proposition] = &[PROP_1, PROP_2];
+pub const PROP_3: Proposition = Proposition {
+    book: 3,
+    number: 3,
+    enunciation: "In a circle, if any straight-line through the center cuts in half any straight-line not through the center then it also cuts it at right-angles. And (conversely) if it cuts it at right-angles then it also cuts it in half.",
+    figure: book3_prop3,
+    phrases: &[
+        s(1, "Let *circle(ABC)* be a circle, and, within it, let some straight-line through the center, *CD*, cut in half some straight-line not through the center, *AB*, at the point *F*."),
+        s(1, "I say that (*CD*) also cuts (*AB*) at right-angles."),
+        s(2, "For let the center of the circle *circle(ABC)* have been found, and let it be (at point) *E*, and let *EA* and *EB* have been joined.{[Prop. 3.1]}"),
+        s(3, "And since *AF* is equal to *FB*, and *FE* (is) common, two (sides of triangle *triangle(AFE)*) [are] equal to two (sides of triangle *triangle(BFE)*)."),
+        s(3, "And the base *EA* (is) equal to the base *EB*."),
+        s(3, "Thus, angle *angle(AFE)* is equal to angle *angle(BFE)*.{[Prop. 1.8]}"),
+        s(3, "And when a straight-line stood upon (another) straight-line makes adjacent angles (which are) equal to one another, each of the equal angles is a right-angle.{[Def. 1.10]}"),
+        s(3, "Thus, *angle(AFE)* and *angle(BFE)* are each right-angles."),
+        s(3, "Thus, the (straight-line) *CD*, which is through the center and cuts in half the (straight-line) *AB*, which is not through the center, also cuts (*AB*) at right-angles."),
+        s(4, "And so let *CD* cut *AB* at right-angles."),
+        s(4, "I say that it also cuts (*AB*) in half."),
+        s(4, "That is to say, that *AF* is equal to *FB*."),
+        s(5, "For, with the same construction, since *EA* is equal to *EB*, angle *angle(EAF)* is also equal to *angle(EBF)*.{[Prop. 1.5]}"),
+        s(5, "And the right-angle *angle(AFE)* is also equal to the right-angle *angle(BFE)*."),
+        s(5, "Thus, *triangle(EAF)* and *triangle(EFB)* are two triangles having two angles equal to two angles, and one side equal to one side—(namely), their common (side) *EF*, subtending one of the equal angles."),
+        s(5, "Thus, they will also have the remaining sides equal to the (corresponding) remaining sides.{[Prop. 1.26]}"),
+        s(5, "Thus, *AF* (is) equal to *FB*."),
+        s(6, "Thus, in a circle, if any straight-line through the center cuts in half any straight-line not through the center then it also cuts it at right-angles."),
+        s(6, "And (conversely) if it cuts it at right-angles then it also cuts it in half."),
+        s(6, "(Which is) the very thing it was required to show."),
+    ],
+};
+
+pub const PROP_4: Proposition = Proposition {
+    book: 3,
+    number: 4,
+    enunciation: "In a circle, if two straight-lines, which are not through the center, cut one another then they do not cut one another in half.",
+    figure: book3_prop4,
+    phrases: &[
+        s(1, "Let *circle(ABCD)* be a circle, and within it, let two straight-lines, *AC* and *BD*, which are not through the center, cut one another at (point) *E*."),
+        s(1, "I say that they do not cut one another in half."),
+        s(2, "For, if possible, let them cut one another in half, such that *AE* is equal to *EC*, and *BE* to *ED*."),
+        s(2, "And let the center of the circle *circle(ABCD)* have been found, and let it be (at point) *F*, and let *FE* have been joined.{[Prop. 3.1]}"),
+        s(3, "Therefore, since some straight-line through the center, *FE*, cuts in half some straight-line not through the center, *AC*, it also cuts it at right-angles.{[Prop. 3.3]}"),
+        s(3, "Thus, *angle(FEA)* is a right-angle."),
+        s(3, "Again, since some straight-line *FE* cuts in half some straight-line *BD*, it also cuts it at right-angles.{[Prop. 3.3]}"),
+        s(3, "Thus, *angle(FEB)* (is) a right-angle."),
+        s(3, "But *angle(FEA)* was also shown (to be) a right-angle."),
+        s(3, "Thus, *angle(FEA)* (is) equal to *angle(FEB)*, the lesser to the greater."),
+        s(3, "The very thing is impossible."),
+        s(3, "Thus, *AC* and *BD* do not cut one another in half."),
+        s(4, "Thus, in a circle, if two straight-lines, which are not through the center, cut one another then they do not cut one another in half."),
+        s(4, "(Which is) the very thing it was required to show."),
+    ],
+};
+
+pub const PROPOSITIONS: &[Proposition] = &[PROP_1, PROP_2, PROP_3, PROP_4];

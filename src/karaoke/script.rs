@@ -787,9 +787,19 @@ fn split_sentence(inner: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut start = 0;
     let mut i = 0;
+    // A period inside a wrapper — triangle(AFE), angle(BFE) — is the object,
+    // not the end of a sentence. Splitting there would speak the tail as a
+    // new name and light the wrong figure.
+    let mut depth = 0i32;
     while i + 1 < chars.len() {
-        let boundary =
-            chars[i] == '.' && (chars[i + 1].is_ascii_uppercase() || chars[i + 1].is_whitespace());
+        if chars[i] == '(' {
+            depth += 1;
+        } else if chars[i] == ')' && depth > 0 {
+            depth -= 1;
+        }
+        let boundary = depth == 0
+            && chars[i] == '.'
+            && (chars[i + 1].is_ascii_uppercase() || chars[i + 1].is_whitespace());
         if boundary {
             out.push(chars[start..=i].iter().collect());
             start = i + 1;
@@ -4529,6 +4539,108 @@ mod tests {
         assert!(
             abc.iter().all(|p| has(p, "circ-abc")),
             "ABC is the circle: {abc:?}"
+        );
+    }
+
+    #[test]
+    fn iii3_names_the_right_angles() {
+        let fig = crate::figure::book3_prop3();
+        let phrases = crate::content::get(3, 3).unwrap().phrases;
+        let script = compile(phrases, &fig, Timing::default());
+        let runs = |word: &str| {
+            script
+                .lines
+                .iter()
+                .flat_map(|l| l.tokens.iter())
+                .filter(|t| letter_key(&t.text) == word && !t.parts.is_empty())
+                .map(|t| t.parts.clone())
+                .collect::<Vec<_>>()
+        };
+        let has = |parts: &[String], id: &str| parts.iter().any(|s| s == id);
+        let abc = runs("ABC");
+        assert!(
+            !abc.is_empty() && abc.iter().all(|p| has(p, "circ-abc")),
+            "ABC is the circle: {abc:?}"
+        );
+        let afe = runs("AFE");
+        assert!(
+            afe.len() >= 2
+                && has(&afe[0], "ea")
+                && afe[1..].iter().all(|p| has(p, "af") && has(p, "ef") && !has(p, "ea")),
+            "the triangle is named once, then AFE is the right-angle: {afe:?}"
+        );
+        let bfe = runs("BFE");
+        assert!(
+            bfe.len() >= 2
+                && has(&bfe[0], "eb")
+                && bfe[1..].iter().all(|p| has(p, "fb") && has(p, "ef") && !has(p, "eb")),
+            "the triangle is named once, then BFE is the right-angle: {bfe:?}"
+        );
+        let eaf = runs("EAF");
+        assert!(
+            eaf.len() == 2
+                && has(&eaf[0], "ea")
+                && has(&eaf[0], "af")
+                && !has(&eaf[0], "ef")
+                && has(&eaf[1], "ef"),
+            "EAF is the angle, then the triangle: {eaf:?}"
+        );
+        let ebf = runs("EBF");
+        assert!(
+            ebf.len() == 1 && ebf.iter().all(|p| has(p, "eb") && has(p, "fb") && !has(p, "ef")),
+            "EBF is the angle at B: {ebf:?}"
+        );
+        let cd = runs("CD");
+        assert!(
+            !cd.is_empty() && cd.iter().all(|p| has(p, "ce") && has(p, "ef") && has(p, "fd")),
+            "CD is the diameter: {cd:?}"
+        );
+        let ab = runs("AB");
+        assert!(
+            !ab.is_empty() && ab.iter().all(|p| has(p, "af") && has(p, "fb")),
+            "AB is the chord: {ab:?}"
+        );
+    }
+
+    #[test]
+    fn iii4_names_the_chords_and_the_claimed_angles() {
+        let fig = crate::figure::book3_prop4();
+        let phrases = crate::content::get(3, 4).unwrap().phrases;
+        let script = compile(phrases, &fig, Timing::default());
+        let runs = |word: &str| {
+            script
+                .lines
+                .iter()
+                .flat_map(|l| l.tokens.iter())
+                .filter(|t| letter_key(&t.text) == word && !t.parts.is_empty())
+                .map(|t| t.parts.clone())
+                .collect::<Vec<_>>()
+        };
+        let has = |parts: &[String], id: &str| parts.iter().any(|s| s == id);
+        let abcd = runs("ABCD");
+        assert!(
+            !abcd.is_empty() && abcd.iter().all(|p| has(p, "circ-abcd") && !has(p, "ae")),
+            "ABCD is the circle, not the chords: {abcd:?}"
+        );
+        let ac = runs("AC");
+        assert!(
+            !ac.is_empty() && ac.iter().all(|p| has(p, "ae") && has(p, "ec") && !has(p, "fe")),
+            "AC is the chord: {ac:?}"
+        );
+        let bd = runs("BD");
+        assert!(
+            !bd.is_empty() && bd.iter().all(|p| has(p, "be") && has(p, "ed") && !has(p, "fe")),
+            "BD is the chord: {bd:?}"
+        );
+        let fea = runs("FEA");
+        assert!(
+            !fea.is_empty() && fea.iter().all(|p| has(p, "fe") && has(p, "ae") && !has(p, "ec")),
+            "FEA is the claimed right-angle, stopping at A: {fea:?}"
+        );
+        let feb = runs("FEB");
+        assert!(
+            !feb.is_empty() && feb.iter().all(|p| has(p, "fe") && has(p, "be") && !has(p, "ed")),
+            "FEB is the claimed right-angle, stopping at B: {feb:?}"
         );
     }
 }

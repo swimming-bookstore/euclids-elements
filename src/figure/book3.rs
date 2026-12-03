@@ -104,3 +104,94 @@ pub fn book3_prop2() -> Diagram {
     d.dots(&["A", "B", "C", "D", "E", "F"]);
     d
 }
+
+/// III.3 — Fitzpatrick English plate (Elements PDF p. 73).
+///
+/// A diameter that bisects a chord not through the center cuts it at
+/// right-angles, and conversely. ABC is the circle. E is the center. CD is
+/// the diameter, plumb through E. AB is the chord, not through the center,
+/// and F cuts it in half, so F is the foot of the perpendicular from E. EA
+/// and EB are the radii the proof joins.
+///
+/// One scale, the radius = 100. The plate chord is 1.9001 of the radius, and
+/// F is 0.3304 of the radius below the center, so the angle at F is a
+/// right-angle. Vertex letters sit on the measured tip→glyph heading.
+pub fn book3_prop3() -> Diagram {
+    let mut d = Diagram::new();
+    // PDF p. 73, the English figure. The circle is drawn at 65.86 pt, a hair
+    // inside the chord ends. The plate circle is the compass circle through A,
+    // so the radius is the distance from E to A, not that drawn stroke. AB is
+    // the chord, 125.12 pt, and F is its midpoint. E, the center, is 21.76 pt
+    // above the chord. CD is the diameter, plumb through E and F.
+    let ab = 189.98134095068936;
+    let ef = 33.03760000000012;
+    // hypot of half the chord and the drop from the center. The thumbnail
+    // parser has no hypot, so the value is written out.
+    let r = 100.5719170102446;
+    d.put("E", V2::new(0.0, 0.0), Place::Deg(58.7));
+    d.put("F", V2::new(0.0, -ef), Place::Deg(-51.3));
+    d.put("A", V2::new(-ab / 2.0, -ef), Place::Deg(-171.6));
+    d.put("B", V2::new(ab / 2.0, -ef), Place::Deg(-1.4));
+    d.plumb("C", "E", r, Place::Deg(99.9));
+    d.plumb("D", "E", -r, Place::Deg(-94.0));
+    // AB is cut at F, so AF and FB are the pieces the proof compares. An
+    // unsplit stroke would walk those names across the cut. CD is the
+    // diameter through E and F. CE, EF, and FD are the pieces.
+    d.chain(&["A", "F", "B"]);
+    d.chain(&["C", "E", "F", "D"]);
+    d.join("E", "A");
+    d.join("E", "B");
+    // Circle ABC, center E, through A. The name lights the circumference.
+    d.circle("ABC", "E", "A");
+    // The angle at F is the right-angle on the diameter. CD runs through E,
+    // so the ray does not stop at the center. AFE and BFE are the two angles
+    // the proof compares. EAF and EBF are the angles at the circumference.
+    d.angle_far("F", "C");
+    d.angle_far("F", "D");
+    d.dots(&["A", "B", "C", "D", "E", "F"]);
+    d
+}
+
+/// III.4 — Fitzpatrick English plate (Elements PDF p. 74).
+///
+/// Two chords not through the center do not bisect one another. ABCD is the
+/// circle. F is the center. AC and BD cut one another at E, inside the circle
+/// and off the center. FE is joined. The reductio assumes E cuts each chord
+/// in half, so FE would be perpendicular to both, which is impossible.
+///
+/// One scale, the radius = 100. The plate chords are the measured cuts of the
+/// circumference, and E is their crossing, 0.4456 of the radius from F on the
+/// plate heading. Vertex letters sit on the measured tip→glyph heading.
+pub fn book3_prop4() -> Diagram {
+    let mut d = Diagram::new();
+    // PDF p. 74, the English figure. The circle has radius 70.81 pt. F is the
+    // center. AC runs from the left of the circle to the lower right, BD from
+    // the lower left to the upper right, and they cross at E. FE is the short
+    // join from the center to that crossing.
+    let r = 100.0;
+    d.put("F", V2::new(0.0, 0.0), Place::Deg(94.4));
+    // The plate headings, measured from F. The drawn circle stops a hair
+    // inside the chord ends; the plate circle is the compass circle through
+    // them, so each end sits on the circumference at its plate heading. A is
+    // on the left, D upper right, B lower left, C lower right. E is the
+    // crossing, not a point of the circumference, 0.4456 of the radius from F.
+    d.polar("A", "F", r, 179.59410354821696, Place::Deg(170.7));
+    d.polar("B", "F", r, -123.12585673822366, Place::Deg(-138.2));
+    d.polar("C", "F", r, -44.99999994249302, Place::Deg(-22.5));
+    d.polar("D", "F", r, 8.131000903790415, Place::Deg(17.6));
+    // E is where the two chords cross. The plate crossing is that intersection,
+    // 0.4456 of the radius from F, not a point placed on a heading of its own.
+    d.meet("E", "A", "C", "B", "D", Place::Deg(-86.9));
+    // AC is cut at E, so AE and EC are the pieces the reductio compares. BD
+    // is cut at E the same way. An unsplit stroke would walk those names
+    // across the cut. FE is the join from the center.
+    d.chain(&["A", "E", "C"]);
+    d.chain(&["B", "E", "D"]);
+    d.join("F", "E");
+    // Circle ABCD, center F, through A. The name lights the circumference.
+    d.circle("ABCD", "F", "A");
+    // FEA and FEB are the two right-angles the reductio claims. FE is the
+    // join, not a ray of the chords, so the angles stop at the named ends.
+    d.dots(&["A", "B", "C", "D", "E", "F"]);
+    d
+}

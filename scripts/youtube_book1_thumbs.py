@@ -575,7 +575,7 @@ ANGLE_HAIR: dict[tuple[int, str, str, str], float] = {
 # right-angle the same way. I.48's side squares are a light wash, not this.
 # Keyed by book: III.1 is also proposition 1, and a pie there would mark
 # the right-angle at D as any angle.
-SQUARE_MARK = {(1, 11), (1, 12), (1, 48), (3, 1)}
+SQUARE_MARK = {(1, 11), (1, 12), (1, 48), (3, 1), (3, 3)}
 
 # Outer edges of the light squares, so the wash fits on the card. Not
 # stroked: a colored edge would be a square the plate does not draw.
@@ -2210,9 +2210,17 @@ LINE_EXTRA2: dict[int, list[tuple[tuple[int, int, int], tuple[tuple[str, str], .
 # III.2 says the straight-line joining the two points falls inside. The plate
 # draws the reductio outside, as the arc AEB, and that is the line the card
 # marks. The chord AB is not drawn. DA, DB, and DE are the proof.
+# III.3: CD is the straight-line through the center, and AB is the straight-line
+# not through the center. F and E lie on them, so each named line is the whole
+# chord. EA and EB are the radii the proof joins, not the subject.
+# III.4: AC and BD are the two straight-lines that cut one another. E lies on
+# both, so each named line is the whole chord. FE is the join from the center,
+# not the subject.
 LINES3: dict[int, list[tuple[str, str]]] = {
     1: [("A", "B"), ("C", "E")],
     2: [("A", "B")],
+    3: [("C", "D"), ("A", "B")],
+    4: [("A", "C"), ("B", "D")],
 }
 
 # III.1: the right-angle at D, the one the construction draws. One set, a
@@ -2221,15 +2229,32 @@ LINES3: dict[int, list[tuple[str, str]]] = {
 # corner and does not fill the straight line. The I.42 card size is capped
 # by that arm, and the square shrinks to a dot. GDB is the reductio, not
 # the subject. III.2 is about a line, not an angle, so DAE and DBE take no
-# mark.
+# mark. III.3's right-angle is the one at F, where the diameter cuts the chord.
+# One set, two squares, the default, at the I.42 card size. A hair of the
+# shorter arm is the shorter mark on this plate. AFE and BFE are the two
+# adjacent angles of that one right-angle, so the card marks both, left and
+# right. EAF and EBF are the proof. III.4 claims two right-angles at E and
+# then shows they are not: the plate does not draw a right-angle, so a square
+# there would mark an angle the figure does not have.
 ANGLES3: dict[int, list[list[tuple[str, str, str]]]] = {
     1: [[("C", "D", "B")]],
+    # ∠AFE and ∠BFE, the adjacent right-angles. One set, a square each
+    # (SQUARE_MARK), left and right of the diameter.
+    3: [[("A", "F", "E"), ("B", "F", "E")]],
 }
-# Book III angle marks. Keyed by proposition, like ANGLE_MARK. The side is
-# a hair of the shorter arm, the I.11 square, not the I.42 card size: that
-# size is capped by the short arm DB, and the square shrinks to a dot.
+# Book III angle marks. Keyed by proposition, like ANGLE_MARK. III.1's side
+# is a hair of the shorter arm, the I.11 square, not the I.42 card size:
+# that size is capped by the short arm DB, and the square shrinks to a dot.
+# III.3 takes the default, the I.42 card size. The hair is the shorter mark
+# on this plate, and FE is long enough that the card size is not capped to
+# a dot.
 ANGLE_MARK3: dict[int, list[tuple[tuple[int, int, int], float | None]]] = {
     1: [(AMBER, 0.28)],
+    # ∠AFE and ∠BFE, the adjacent right-angles where the diameter cuts the
+    # chord. One set, the default, at the I.42 card size: same pixel radius
+    # as that pie, not a fraction of the arm. A hair of the shorter arm is
+    # the shorter mark. Both squares take that side.
+    3: [(AMBER, None)],
 }
 
 

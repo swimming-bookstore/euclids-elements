@@ -800,8 +800,20 @@ impl Diagram {
             2 => self.pair(letters[0], letters[1]),
             3 if angle => self.angle(letters[0], letters[1], letters[2], &key),
             3 => self.triple(letters[0], letters[1], letters[2], &key),
-            4 if !angle => self.quad(letters[0], letters[1], letters[2], letters[3]),
-            n if n >= 5 && !angle => self.polygon(&letters),
+            // A named circle of four or more letters (III.4's ABCD) is the
+            // circumference, not the polygon the chords would walk.
+            n if n >= 4 && !angle => {
+                if let Some(circ) = self.named_circle(&key) {
+                    let mut out = vec![circ];
+                    out.extend(letters.iter().map(|s| (*s).to_string()));
+                    return out;
+                }
+                if n == 4 {
+                    self.quad(letters[0], letters[1], letters[2], letters[3])
+                } else {
+                    self.polygon(&letters)
+                }
+            }
             _ => Vec::new(),
         }
     }
@@ -4979,5 +4991,82 @@ mod tests {
         let dbe = d.highlight_angle("DBE");
         assert!(has(&dbe, "db") && has(&dbe, "hl-plate-eb"), "DBE is the radius and the arc, got {dbe:?}");
         assert!(!has(&dbe, "hl-plate-ae"), "DBE stops at E, got {dbe:?}");
+    }
+
+    #[test]
+    fn iii3_diameter_bisects_the_chord() {
+        // PDF p. 73. E is the center. CD is the diameter, plumb through E.
+        // AB is the chord, not through the center, and F cuts it in half, so
+        // the angle at F is a right-angle. EA and EB are the radii.
+        let d = crate::figure::book3_prop3();
+        let e = d.at("E");
+        let a = d.at("A");
+        let b = d.at("B");
+        let f = d.at("F");
+        let c = d.at("C");
+        let foot = d.at("D");
+        let r = e.dist(a);
+        assert!((r - 100.5719).abs() < 0.01, "the radius is the compass circle through A");
+        assert!((e.dist(b) - r).abs() < 0.01, "B is on the circumference");
+        assert!((e.dist(c) - r).abs() < 0.01 && (e.dist(foot) - r).abs() < 0.01, "CD is the diameter");
+        assert!((c.x - e.x).abs() < 0.01 && (foot.x - e.x).abs() < 0.01, "CD is plumb");
+        assert!((a.dist(f) - f.dist(b)).abs() < 0.01, "F cuts AB in half");
+        assert!((f.y - a.y).abs() < 0.01 && (f.x - e.x).abs() < 0.01, "F is the foot on the diameter");
+        assert!(((e.y - f.y) / r - 0.328497).abs() < 0.0001, "F is the plate distance below E");
+        assert!((a.dist(b) / r - 1.889010).abs() < 0.0001, "AB is the plate chord");
+        let ef = f.sub(e);
+        let fa = a.sub(f);
+        assert!(ef.dot(fa).abs() < 0.05, "the angle at F is a right-angle");
+        assert!(f.dist(e) > 1.0, "the chord is not through the center");
+        let has = |xs: &[String], id: &str| xs.iter().any(|s| s == id);
+        let abc = d.highlight("ABC");
+        assert!(has(&abc, "circ-abc"), "ABC is the circle, got {abc:?}");
+        let afe = d.highlight_angle("AFE");
+        assert!(has(&afe, "af") && has(&afe, "ef"), "AFE is the chord and the diameter, got {afe:?}");
+        assert!(!has(&afe, "ea") && !has(&afe, "ce"), "AFE stops at A and E, got {afe:?}");
+        let bfe = d.highlight_angle("BFE");
+        assert!(has(&bfe, "fb") && has(&bfe, "ef") && !has(&bfe, "eb"), "BFE stops at B, got {bfe:?}");
+        let eaf = d.highlight_angle("EAF");
+        assert!(has(&eaf, "ea") && has(&eaf, "af") && !has(&eaf, "eb"), "EAF is the radius and the chord, got {eaf:?}");
+        let ebf = d.highlight_angle("EBF");
+        assert!(has(&ebf, "eb") && has(&ebf, "fb") && !has(&ebf, "ea"), "EBF is the radius and the chord, got {ebf:?}");
+    }
+
+    #[test]
+    fn iii4_chords_cross_off_the_center() {
+        // PDF p. 74. F is the center. AC and BD are the chords, and they cut
+        // one another at E, off the center. FE is the join. The reductio
+        // claims the two right-angles at E, which the plate does not draw as
+        // right-angles: that is the impossibility.
+        let d = crate::figure::book3_prop4();
+        let f = d.at("F");
+        let e = d.at("E");
+        let r = f.dist(d.at("A"));
+        assert!((r - 100.0).abs() < 0.01, "the radius is the scale");
+        for name in ["A", "B", "C", "D"] {
+            assert!((f.dist(d.at(name)) - r).abs() < 0.01, "{name} is on the circumference");
+        }
+        assert!((f.dist(e) / r - 0.448333).abs() < 0.0001, "E is the crossing of the plate chords");
+        assert!(e.dist(f) > 1.0, "the crossing is not the center");
+        // E lies on both chords.
+        let on = |p: V2, a: V2, b: V2| {
+            let ab = b.sub(a);
+            let ap = p.sub(a);
+            (ab.x * ap.y - ab.y * ap.x).abs() < 1e-4 && ap.dot(ab) > 0.0 && ap.dot(ab) < ab.dot(ab)
+        };
+        assert!(on(e, d.at("A"), d.at("C")), "E cuts AC");
+        assert!(on(e, d.at("B"), d.at("D")), "E cuts BD");
+        let has = |xs: &[String], id: &str| xs.iter().any(|s| s == id);
+        let abcd = d.highlight("ABCD");
+        assert!(has(&abcd, "circ-abcd") && !has(&abcd, "ae"), "ABCD is the circle, not the chords, got {abcd:?}");
+        let ac = d.highlight("AC");
+        assert!(has(&ac, "ae") && has(&ac, "ec") && !has(&ac, "fe"), "AC is the chord, got {ac:?}");
+        let bd = d.highlight("BD");
+        assert!(has(&bd, "be") && has(&bd, "ed") && !has(&bd, "fe"), "BD is the chord, got {bd:?}");
+        let fea = d.highlight_angle("FEA");
+        assert!(has(&fea, "fe") && has(&fea, "ae"), "FEA is the join and the chord, got {fea:?}");
+        assert!(!has(&fea, "ec") && !has(&fea, "be"), "FEA stops at A, got {fea:?}");
+        let feb = d.highlight_angle("FEB");
+        assert!(has(&feb, "fe") && has(&feb, "be") && !has(&feb, "ed"), "FEB stops at B, got {feb:?}");
     }
 }
