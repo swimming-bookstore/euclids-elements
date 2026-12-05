@@ -5069,4 +5069,79 @@ mod tests {
         let feb = d.highlight_angle("FEB");
         assert!(has(&feb, "fe") && has(&feb, "be") && !has(&feb, "ed"), "FEB stops at B, got {feb:?}");
     }
+
+    #[test]
+    fn iii5_circles_cut_off_the_assumed_center() {
+        // PDF p. 74. ABC and CDG cut one another at B and C. E is the center
+        // assumed for the reductio, and the center of neither. EC is the join
+        // to the cut. EFG meets ABC at F and CDG at G, so EF is the lesser.
+        let d = crate::figure::book3_prop5();
+        let e = d.at("E");
+        let abc = d.at("Sc");
+        let cdg = d.at("Tc");
+        let ra = abc.dist(d.at("A"));
+        let rd = cdg.dist(d.at("D"));
+        assert!((ra - 100.0).abs() < 0.01, "ABC is the scale");
+        assert!(
+            (rd / ra - 1.150347).abs() < 0.0001,
+            "CDG is the plate circle"
+        );
+        for name in ["A", "B", "C"] {
+            assert!((abc.dist(d.at(name)) - ra).abs() < 0.05, "{name} is on ABC");
+        }
+        for name in ["C", "D", "G"] {
+            assert!((cdg.dist(d.at(name)) - rd).abs() < 0.05, "{name} is on CDG");
+        }
+        assert!(
+            (abc.dist(d.at("B")) - ra).abs() < 0.05 && (cdg.dist(d.at("B")) - rd).abs() < 0.05,
+            "B is a cut"
+        );
+        assert!(
+            e.dist(abc) > 1.0 && e.dist(cdg) > 1.0,
+            "E is the center of neither"
+        );
+        assert!(abc.dist(d.at("D")) < ra, "D sits in the lens, on CDG");
+        // F lies on EG, between E and G, and EF is the lesser.
+        let f = d.at("F");
+        let g = d.at("G");
+        let eg = g.sub(e);
+        let ef = f.sub(e);
+        assert!((eg.x * ef.y - eg.y * ef.x).abs() < 1e-4, "F is on EG");
+        assert!(
+            ef.dot(eg) > 0.0 && ef.len() < eg.len(),
+            "F is between E and G"
+        );
+        assert!(e.dist(f) < e.dist(g), "EF is the lesser, EG the greater");
+        let has = |xs: &[String], id: &str| xs.iter().any(|s| s == id);
+        let abc_h = d.highlight("ABC");
+        assert!(
+            has(&abc_h, "circ-abc") && !has(&abc_h, "circ-cdg"),
+            "ABC is its circle, got {abc_h:?}"
+        );
+        let cdg_h = d.highlight("CDG");
+        assert!(
+            has(&cdg_h, "circ-cdg") && !has(&cdg_h, "circ-abc") && !has(&cdg_h, "ec"),
+            "CDG is its circle, got {cdg_h:?}"
+        );
+        let efg = d.highlight("EFG");
+        assert!(
+            has(&efg, "ef") && has(&efg, "fg") && !has(&efg, "ec"),
+            "EFG is the ray, got {efg:?}"
+        );
+        let ef = d.highlight("EF");
+        assert!(
+            has(&ef, "ef") && !has(&ef, "fg"),
+            "EF stops at F, got {ef:?}"
+        );
+        let eg = d.highlight("EG");
+        assert!(
+            has(&eg, "ef") && has(&eg, "fg") && !has(&eg, "ec"),
+            "EG is the whole ray, got {eg:?}"
+        );
+        let ec = d.highlight("EC");
+        assert!(
+            has(&ec, "ec") && !has(&ec, "ef"),
+            "EC is the join, got {ec:?}"
+        );
+    }
 }

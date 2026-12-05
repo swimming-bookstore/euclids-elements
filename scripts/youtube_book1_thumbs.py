@@ -267,6 +267,11 @@ AMBER = (196, 128, 84)
 # Pink wash. As light as the Book I gold wash, so the diameter still reads,
 # and brighter than the muted rose, which went grey.
 ROSE3 = (246, 196, 210)
+# Second circle. III.5 names two circles. One wash paints the smaller
+# into the larger, and the paper is the same pink, so neither disk
+# reads. The second is a deeper rose, the way II.5's second region is a
+# deeper blue. Where they overlap, the two fills mix.
+ROSE3_ALT = (196, 96, 132)
 LETTER_R = 0.82  # plate::LETTER_R, em of the letter type
 
 # Subject regions, vertex order around the boundary. Two regions: warm, then gold,
@@ -1652,9 +1657,16 @@ def render(n: int, scene: Scene, out: Path, book: int = 1, washes=None) -> None:
         # The circle is the figure the enunciation names. A polygon wash would
         # light the triangle the letters walk, which the proposition does not
         # claim. The rose is the Book I gold wash in weight, so the chord and
-        # the diameter stay readable through it.
-        for name, r in scene.circs:
-            cr.set_source_rgba(*rgb(ROSE3), 0.85)
+        # the diameter stay readable through it. One circle takes that wash.
+        # Two circles are two figures: the first stays pale, the second is
+        # the deeper rose, painted over it. The lens is the mix. One wash
+        # would paint the smaller into the larger, and the paper is the
+        # same pink, so neither disk would read.
+        for i, (name, r) in enumerate(scene.circs):
+            if len(scene.circs) > 1 and i > 0:
+                cr.set_source_rgba(*rgb(ROSE3_ALT), 0.62)
+            else:
+                cr.set_source_rgba(*rgb(ROSE3), 0.85)
             cr.arc(*pt(name), r * scale, 0, math.tau)
             cr.fill()
     for i, names in enumerate(regions):
@@ -2216,6 +2228,12 @@ LINE_EXTRA2: dict[int, list[tuple[tuple[int, int, int], tuple[tuple[str, str], .
 # III.4: AC and BD are the two straight-lines that cut one another. E lies on
 # both, so each named line is the whole chord. FE is the join from the center,
 # not the subject.
+# III.5 names the two circles, and the card washes them. One wash is the
+# same pink as the paper, so the disks do not read, and the smaller circle
+# disappears into the larger. The first circle takes the pale wash; the
+# second takes the deeper rose. The lens is the overlap, where the two
+# fills mix. EC and EFG are the reductio, not the subject, so they take
+# no brick.
 LINES3: dict[int, list[tuple[str, str]]] = {
     1: [("A", "B"), ("C", "E")],
     2: [("A", "B")],

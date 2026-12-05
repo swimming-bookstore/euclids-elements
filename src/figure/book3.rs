@@ -195,3 +195,74 @@ pub fn book3_prop4() -> Diagram {
     d.dots(&["A", "B", "C", "D", "E", "F"]);
     d
 }
+
+/// III.5 — Fitzpatrick English plate (Elements PDF p. 74).
+///
+/// Two circles that cut one another do not share a center. ABC is the
+/// smaller circle, on the left. CDG is the larger, on the right and below.
+/// They cut one another at B and C. E is the center assumed for the
+/// reductio, inside both, and the center of neither. EC is joined to the
+/// cut at C. EFG is drawn through at random: F is where that ray meets
+/// ABC, and G is where it meets CDG, so EF is the lesser and EG the greater.
+///
+/// One scale, the radius of ABC = 100. CDG is 1.1503 of that. The centers
+/// are not lettered: the plate does not mark them. A and D are the
+/// circumference letters of the two circles. D sits in the lens, inside
+/// ABC, on the arc of CDG. Vertex letters sit on the measured tip→glyph
+/// heading.
+pub fn book3_prop5() -> Diagram {
+    let mut d = Diagram::new();
+    // PDF p. 74, the English figure. Circle ABC is 55.34 pt. Circle CDG is
+    // 63.66 pt, 1.1503 of ABC. Their centers are 30.36 pt apart, so the
+    // circles cut one another. E is 0.390 of the radius of ABC from the
+    // center of ABC, not on either center. EC is the join to the upper cut.
+    // EFG leaves E at −43.67° and meets ABC at F, then CDG at G.
+    let r = 100.0;
+    // Sc is the center of ABC, Tc of CDG. Neither is a plate letter.
+    d.pin("Sc", V2::new(-21.555266239141336, 35.27505294962379));
+    d.pin("Tc", V2::new(14.859454087449022, -5.770599498763034));
+    d.put("E", V2::new(0.0, 0.0), Place::Deg(162.0));
+    // A is on ABC, on the plate heading from the center. D is on CDG, and
+    // the letter sits inward, in the lens, not outside the stroke.
+    d.polar("A", "Sc", r, 132.86908619276466, Place::Deg(132.9));
+    d.put(
+        "B",
+        V2::new(-97.68818582098405, -29.561499672679275),
+        Place::Deg(-139.5),
+    );
+    d.put(
+        "C",
+        V2::new(51.890182112286396, 103.14084784261648),
+        Place::Deg(52.6),
+    );
+    d.polar(
+        "D",
+        "Tc",
+        115.03468250942224,
+        131.83895744678475,
+        Place::Deg(-48.2),
+    );
+    // F and G are the cuts of the ray, not a heading of their own. F is the
+    // letter to the right of the ray, so it does not sit on EFG.
+    d.put(
+        "F",
+        V2::new(43.02771863126478, -41.073084324502986),
+        Place::Deg(3.2),
+    );
+    d.put(
+        "G",
+        V2::new(93.75038730264359, -89.49155766623326),
+        Place::Deg(-47.7),
+    );
+    // EFG is one straight-line, cut at F. EF and FG are the pieces the
+    // proof compares. An unsplit stroke would walk the name across the cut.
+    // EC is the join to the other circle.
+    d.chain(&["E", "F", "G"]);
+    d.join("E", "C");
+    // Circle ABC, center Sc. Circle CDG, center Tc. Each name lights its own
+    // circumference, not the triangle the three letters would walk.
+    d.circle_r("ABC", "Sc", r);
+    d.circle_r("CDG", "Tc", 115.03468250942224);
+    d.dots(&["A", "B", "C", "D", "E", "F", "G"]);
+    d
+}

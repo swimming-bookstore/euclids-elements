@@ -1,5 +1,5 @@
 use super::{h, s, Proposition};
-use crate::figure::{book3_prop1, book3_prop2, book3_prop3, book3_prop4};
+use crate::figure::{book3_prop1, book3_prop2, book3_prop3, book3_prop4, book3_prop5};
 
 pub const PROP_1: Proposition = Proposition {
     book: 3,
@@ -116,4 +116,24 @@ pub const PROP_4: Proposition = Proposition {
     ],
 };
 
-pub const PROPOSITIONS: &[Proposition] = &[PROP_1, PROP_2, PROP_3, PROP_4];
+pub const PROP_5: Proposition = Proposition {
+    book: 3,
+    number: 5,
+    enunciation: "If two circles cut one another then they will not have the same center.",
+    figure: book3_prop5,
+    phrases: &[
+        s(1, "For let the two circles *circle(ABC)* and *circle(CDG)* cut one another at points *B* and *C*."),
+        s(1, "I say that they will not have the same center."),
+        s(2, "For, if possible, let *E* be (the common center), and let *EC* have been joined, and let *EFG* have been drawn through (the two circles), at random."),
+        s(2, "And since point *E* is the center of the circle *circle(ABC)*, *EC* is equal to *EF*."),
+        s(2, "Again, since point *E* is the center of the circle *circle(CDG)*, *EC* is equal to *EG*."),
+        s(2, "But *EC* was also shown (to be) equal to *EF*."),
+        s(2, "Thus, *EF* is also equal to *EG*, the lesser to the greater."),
+        s(2, "The very thing is impossible."),
+        s(2, "Thus, point *E* is not the (common) center of the circles *circle(ABC)* and *circle(CDG)*."),
+        s(3, "Thus, if two circles cut one another then they will not have the same center."),
+        s(3, "(Which is) the very thing it was required to show."),
+    ],
+};
+
+pub const PROPOSITIONS: &[Proposition] = &[PROP_1, PROP_2, PROP_3, PROP_4, PROP_5];
