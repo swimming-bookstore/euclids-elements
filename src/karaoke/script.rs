@@ -4643,4 +4643,66 @@ mod tests {
             "FEB is the claimed right-angle, stopping at B: {feb:?}"
         );
     }
+
+    #[test]
+    fn iii5_names_each_circle_and_the_ray() {
+        let fig = crate::figure::book3_prop5();
+        let phrases = crate::content::get(3, 5).unwrap().phrases;
+        let script = compile(phrases, &fig, Timing::default());
+        let runs = |word: &str| {
+            script
+                .lines
+                .iter()
+                .flat_map(|l| l.tokens.iter())
+                .filter(|t| letter_key(&t.text) == word && !t.parts.is_empty())
+                .map(|t| t.parts.clone())
+                .collect::<Vec<_>>()
+        };
+        let has = |parts: &[String], id: &str| parts.iter().any(|s| s == id);
+        let abc = runs("ABC");
+        assert!(
+            !abc.is_empty()
+                && abc
+                    .iter()
+                    .all(|p| has(p, "circ-abc") && !has(p, "circ-cdg") && !has(p, "ec")),
+            "ABC is the circle, not the join: {abc:?}"
+        );
+        let cdg = runs("CDG");
+        assert!(
+            !cdg.is_empty()
+                && cdg
+                    .iter()
+                    .all(|p| has(p, "circ-cdg") && !has(p, "circ-abc") && !has(p, "ef")),
+            "CDG is the other circle: {cdg:?}"
+        );
+        let efg = runs("EFG");
+        assert!(
+            !efg.is_empty()
+                && efg
+                    .iter()
+                    .all(|p| has(p, "ef") && has(p, "fg") && !has(p, "ec")),
+            "EFG is the ray through both circles: {efg:?}"
+        );
+        let ef = runs("EF");
+        assert!(
+            !ef.is_empty() && ef.iter().all(|p| has(p, "ef") && !has(p, "fg")),
+            "EF stops at F, the lesser: {ef:?}"
+        );
+        let eg = runs("EG");
+        assert!(
+            !eg.is_empty()
+                && eg
+                    .iter()
+                    .all(|p| has(p, "ef") && has(p, "fg") && !has(p, "ec")),
+            "EG is the greater, the whole ray: {eg:?}"
+        );
+        let ec = runs("EC");
+        assert!(
+            !ec.is_empty()
+                && ec
+                    .iter()
+                    .all(|p| has(p, "ec") && !has(p, "ef") && !has(p, "circ-abc")),
+            "EC is the join: {ec:?}"
+        );
+    }
 }
